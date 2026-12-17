@@ -7,7 +7,7 @@ const fs = require("fs");
     path.join(process.cwd(), "edwin-fca"),
     path.join(process.env.HOME || ".", "edwin-fca"),
     "edwin-fca",
-    "@dongdev/fca-unofficial"
+    "@mostakim-fca/v2"
   ];
   for (const modPath of candidates) {
     try {
@@ -16,7 +16,7 @@ const fs = require("fs");
       }
     } catch {}
   }
-  return require("@dongdev/fca-unofficial");
+  return require("@mostakim-fca/v2");
 })();
 
 const fcaLogin = typeof edwinFca === "function" ? edwinFca : (edwinFca.fcaLogin || edwinFca.login || edwinFca);
@@ -476,16 +476,10 @@ async function triggerTypingCompat(api, tid) {
 
   for (const fn of fns) {
     try {
-      const r1 = fn.call(api, threadId, () => {});
-      if (r1 && typeof r1.catch === "function") r1.catch(() => {});
+      const r2 = fn.call(api, true, threadId, () => {});
+      if (r2 && typeof r2.catch === "function") r2.catch(() => {});
       return;
-    } catch {
-      try {
-        const r2 = fn.call(api, true, threadId, () => {});
-        if (r2 && typeof r2.catch === "function") r2.catch(() => {});
-        return;
-      } catch {}
-    }
+    } catch {}
   }
 }
 
@@ -494,8 +488,7 @@ async function sendWithTyping3s(api, msg, tid, replyId, isPrivate = false) {
   if (typeof finalMsg === "string" && isPrivate && privateConfig.encryptReplies) {
     finalMsg = encryptText(finalMsg);
   }
-  await triggerTypingCompat(api, tid);
-  await new Promise((r) => setTimeout(r, 3000));
+  // typing + 3s delay now happens inside api.sendMessage for every message
   return sendMessageAsync(api, finalMsg, tid, replyId);
 }
 
@@ -659,7 +652,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   }
 
   const origSend = api.sendMessage.bind(api);
-  // ws3-fca: sendMessage(msg, threadID, replyToMessage) - no callback argument.
+  // @mostakim-fca/v2: sendMessage(msg, threadID, callback, replyToMessage).
   api.sendMessage = function (msg, tid, third, fourth) {
     const cb = typeof third === "function" ? third : (typeof fourth === "function" ? fourth : null);
     const raw = typeof third === "function" ? fourth : (third ?? fourth);
@@ -675,11 +668,18 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
         }
       }
     };
-    const r = origSend(msg, tid, replyId);
-    if (r && typeof r.then === "function") {
-      return r.then(i => { track(i); if (cb) cb(null, i); return i; }, e => { if (cb) { cb(e); return undefined; } throw e; });
-    }
-    return r;
+    const wrap = (e, info) => { if (!e) track(info); if (cb) cb(e, info); };
+    // show "typing..." for 3 seconds before every outgoing message
+    triggerTypingCompat(api, tid).catch(() => {});
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        try {
+          const r = origSend(msg, tid, wrap, replyId);
+          if (r && typeof r.then === "function") r.then(i => { if (i?.messageID) botOwnMessageIds.add(String(i.messageID)); resolve(i); }, reject);
+          else resolve(r);
+        } catch (e) { wrap(e); reject(e); }
+      }, 3000);
+    });
   };
 
   function clearDevilSession(tid) {
@@ -1767,6 +1767,13 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
             entries.push({ threadID: tid, name: nm, isGroup: isGrp });
             lines.push(`${entries.length}. ${isGrp ? "👥" : "👤"} ${nm}\n    🆔 ${tid}`);
           }
+          try {
+            for (const p of await listPrivateThreadsOnly()) {
+              if (entries.some(x => x.threadID === p.threadID)) continue;
+              entries.push({ threadID: p.threadID, name: p.name, isGroup: false });
+              lines.push(`${entries.length}. 👤 ${p.name}\n    🆔 ${p.threadID}`);
+            }
+          } catch {}
           if (!entries.length) lines.push("لا توجد محادثات متاحة حالياً.");
           lines.push("", "اختر رقماً: تحكم [رقم]", "• تحكم ارسال [النص] أو تحكم ارسال مشفر [النص]", "• تحكم امر [الأمر]");
           groupControlStates.set(key, { entries, selected: null });
