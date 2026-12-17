@@ -1,6 +1,12 @@
 "use strict";
 const edwinFca = require("@vangbanlanhat/fca-unofficial");
 
+// لا تظهر أخطاء/تحذيرات المكتبات في السجل (فعّلها بـ FELIX_DEBUG=1)
+if (process.env.FELIX_DEBUG !== "1") {
+  try { const npmlog = require("npmlog"); npmlog.level = "silent"; npmlog.pause(); } catch {}
+  console.warn = () => {};
+  console.error = () => {};
+}
 const { createGuards, safeReadJson, safeWriteJson } = require("./guards");
 const { AsyncLocalStorage } = require("async_hooks");
 const { createE2EE, e2eeContext } = require("./e2ee");
@@ -567,7 +573,7 @@ function createFlexibleFcaBridge(api) {
   };
 }
 
-fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: false, autoMarkDelivery: false, autoMarkRead: false }, (err, api) => {
+fcaLogin({ appState }, { logLevel: "silent", listenEvents: true, selfListen: true, updatePresence: false, autoMarkDelivery: false, autoMarkRead: false }, (err, api) => {
   if (err) {
     writeBotStatus(false);
     const text = String(err?.message || err?.error || err || "");
@@ -1192,6 +1198,9 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
     }
   });
 
+  // أسماء الدوال في المكتبة الحالية -> الأسماء التي يستخدمها البوت (قبل تركيب حارس العمليات)
+  if (typeof api.gcname !== "function" && typeof api.setTitle === "function") api.gcname = api.setTitle.bind(api);
+  if (typeof api.nickname !== "function" && typeof api.changeNickname === "function") api.nickname = api.changeNickname.bind(api);
   installThreadOperationGuard(api);
   const nickCmd = commands["nick"];
   if (nickCmd && typeof nickCmd.restoreProtection === "function") {
@@ -1218,8 +1227,6 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   setInterval(() => writeBotStatus(reportedOnline), 10000).unref?.();
   console.log("✅ يعمل | ID:", BOT_ID);
   // @vangbanlanhat/fca-unofficial names -> names used across the bot
-  if (typeof api.gcname !== "function" && typeof api.setTitle === "function") api.gcname = api.setTitle.bind(api);
-  if (typeof api.nickname !== "function" && typeof api.changeNickname === "function") api.nickname = api.changeNickname.bind(api);
   api.listPrivateThreads = () => listPrivateThreadsOnly();
   installSendMessageCompat(api, trackMsg);
   const governor = installSendGovernor(api, { stateFile: path.join(DATA_DIR, "send-governor" + SESSION_SUFFIX + ".json"), log: (m) => console.log(m) });
@@ -2235,7 +2242,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   });
   guards.startMonitors();
   const onEvent = guards.wrapOnEvent(onEventCore);
-  // الخاص المشفر E2EE (يُعطَّل بـ E2EE_ENABLED=0 أو بالأمر: e2ee ايقاف)
+  // الخاص المشفر E2EE (اختياري: يعمل بـ E2EE_ENABLED=1 أو بالأمر: e2ee تشغيل)
   const e2eeBridge = createE2EE({
     api, dataDir: DATA_DIR, suffix: SESSION_SUFFIX, onEvent,
     log: (...a) => console.log(...a)
@@ -2245,7 +2252,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
     start: () => { const d = loadData(); d.e2eeEnabled = true; saveData(d); return e2eeBridge.start(); },
     stop: () => { const d = loadData(); d.e2eeEnabled = false; saveData(d); return e2eeBridge.stop(); }
   };
-  if (process.env.E2EE_ENABLED !== "0" && loadData().e2eeEnabled !== false) {
+  if (process.env.E2EE_ENABLED === "1" || loadData().e2eeEnabled === true) {
     setTimeout(() => { e2eeBridge.start().catch(() => {}); }, 15000).unref?.();
   }
   api.listenMqtt(onEvent);

@@ -61,7 +61,7 @@ function createE2EE({ api, dataDir, suffix = "", onEvent, log = console.log, isE
         const ev = toEvent(d);
         e2eeContext.run(sender(ev.threadID), () => Promise.resolve(onEvent(null, ev)).catch((e) => log("E2EE event:", e?.message || e)));
       });
-      c.onEvent("error", (e) => { lastError = String(e?.message || e?.data?.message || e); log("⚠️ E2EE:", lastError.slice(0, 160)); });
+      c.onEvent("error", (e) => { lastError = String(e?.message || e?.data?.message || e); /* صامت: يظهر الخطأ في الأمر e2ee حالة فقط */ });
       c.onEvent("disconnected", () => { if (state === "connected") state = "starting"; });
       const { userId } = await c.connect();
       await c.connectE2EE(deviceStore, userId);
@@ -72,7 +72,7 @@ function createE2EE({ api, dataDir, suffix = "", onEvent, log = console.log, isE
       lastError = String(e?.message || e);
       state = "error";
       client = null;
-      log("⚠️ تعذر تشغيل E2EE:", lastError.slice(0, 200));
+      /* صامت */
       return false;
     }
   }
