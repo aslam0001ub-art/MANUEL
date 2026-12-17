@@ -1,8 +1,6 @@
 "use strict";
 const edwinFca = (() => {
   const path = require("path");
-  const { toCanonical } = require("./arabic-commands");
-const { installSendGovernor, createDM } = require("./dm-lib");
 const fs = require("fs");
   const candidates = [
     path.join(__dirname, "..", "edwin-fca"),
@@ -32,6 +30,8 @@ const stats = require("./stats");
 const { canExecuteCommand } = require("./command-access");
 const { createMessageActivity } = require("./message-activity");
 const installSendMessageCompat = require("./send-message-compat");
+const { toCanonical } = require("./arabic-commands");
+const { installSendGovernor, createDM } = require("./dm-lib");
 
 let recordIncomingActivityForAngel = () => {};
 let restoreAngelOnStartup = () => {};
