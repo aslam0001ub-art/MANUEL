@@ -1,4 +1,4 @@
-{{
+{
   "name": "manuel-messenger-bot",
   "version": "1.0.0",
   "description": "MANUEL Messenger bot with a two-session web control panel",
@@ -22,4 +22,4 @@
   "engines": {
     "node": ">=20"
   }
-  }
+}
