@@ -4,7 +4,7 @@
   "description": "MANUEL Messenger bot with a two-session web control panel",
   "main": "FELIX/index.js",
   "scripts": {
-    "start": "node FELIX/index.js",
+    "start": "node panel.js",
     "start:bot": "node FELIX/index.js",
     "start:panel": "node panel.js",
     "check": "node -c FELIX/index.js && node -c panel.js",
