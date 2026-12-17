@@ -107,7 +107,7 @@
     if (!text || !chat.current) return;
     $("#chatInput").value = "";
     const replyTo = chat.replyTo || ""; setReply(null);
-    try { await call("/api/remote/send", { session: sid(), threadID: chat.current, text, replyTo }); setTimeout(loadHistory, 800); } catch (err) { note(err.message, true); }
+    try { await call("/api/remote/send", { session: sid(), threadID: chat.current, text, replyTo, isGroup: (chat.threads.find(x => x.id === chat.current) || {}).isGroup }); setTimeout(loadHistory, 800); } catch (err) { note(err.message, true); }
   });
 
   $("#chatRename").addEventListener("click", async () => {
@@ -166,7 +166,26 @@
     finally { $("#remRun").disabled = false; }
   });
 
+  async function loadFriends() {
+    const box = $("#friendList");
+    box.innerHTML = '<div class="muted chat-empty">جارٍ التحميل…</div>';
+    try {
+      const d = await call(`/api/remote/friends?session=${$("#friendSession").value}`);
+      $("#friendCount").textContent = `${d.requests.length} طلب`;
+      box.innerHTML = d.requests.length ? d.requests.map(r => `<div class="friend-row"><div><b>${esc(r.name)}</b><small>${esc(r.userID)}</small></div><div class="friend-actions"><button class="btn-accept" data-fa="accept" data-uid="${esc(r.userID)}">قبول</button><button class="btn-reject" data-fa="reject" data-uid="${esc(r.userID)}">رفض</button></div></div>`).join("") : '<div class="muted chat-empty">لا توجد طلبات صداقة.</div>';
+    } catch (e) { box.innerHTML = `<div class="muted chat-empty">${esc(e.message)}</div>`; }
+  }
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-fa]"); if (!b) return;
+    b.disabled = true;
+    try { await call("/api/remote/friendact", { session: $("#friendSession").value, userID: b.dataset.uid, act: b.dataset.fa }); note(b.dataset.fa === "accept" ? "تم قبول الطلب." : "تم رفض الطلب."); b.closest(".friend-row").remove(); }
+    catch (err) { note(err.message, true); b.disabled = false; }
+  });
+  $("#friendsReload").addEventListener("click", loadFriends);
+  $("#friendSession").addEventListener("change", loadFriends);
+
   document.addEventListener("felix:view", e => {
+    if (e.detail === "friends") loadFriends();
     clearInterval(chat.timer);
     if (e.detail === "messenger") {
       loadThreads($("#msgSession").value, $("#chatList"));

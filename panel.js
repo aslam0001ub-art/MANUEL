@@ -335,21 +335,22 @@ function startSession(id) {
   child.on("exit", (code, signal) => {
     pushLog(id, "panel", `توقفت الجلسة. code=${code ?? "null"}, signal=${signal || "-"}`);
     if (processes.get(id) === child) processes.delete(id);
-    // إعادة تشغيل تلقائية بحذر: كل تسجيل دخول جديد قد يسبب حظر/تقييد الحساب،
-    // لذلك التأخير لا يقل عن دقيقتين، والحد 3 محاولات في الساعة، ثم نتوقف وننتظر المستخدم.
-    if (!child.stopRequested && code !== 0) {
-      const now = Date.now();
-      const history = (restartHistory.get(id) || []).filter(t => now - t < 3600000);
-      if (history.length >= 3) {
-        pushLog(id, "panel", `توقفت الجلسة ${id} أكثر من مرة؛ أوقفت إعادة التشغيل التلقائية لحماية الحساب. شغّلها يدوياً بعد التأكد من الكوكيز.`);
-        return;
-      }
-      history.push(now);
-      restartHistory.set(id, history);
-      const delay = 120000 * history.length;
-      pushLog(id, "panel", `إعادة تشغيل تلقائية للجلسة ${id} بعد ${Math.round(delay / 1000)} ثانية.`);
-      setTimeout(() => { if (!processes.get(id)) { try { startSession(id); } catch (e) { pushLog(id, "error", e.message); } } }, delay).unref?.();
+    // إعادة تشغيل تلقائية تصمد لأيام: تأخير متصاعد (دقيقتان ← 30 دقيقة) بلا سقف عدد المحاولات.
+    // لا إعادة تشغيل إذا خرجت العملية بالكود 3 (كوكيز منتهية/حساب مقيّد): تكرار الدخول بكوكيز ميتة يضر الحساب.
+    // إذا عملت الجلسة أكثر من 15 دقيقة متواصلة يُصفَّر العدّاد.
+    if (child.stopRequested || code === 0) return;
+    if (code === 3) {
+      pushLog(id, "panel", `الجلسة ${id} توقفت لأن الكوكيز منتهية أو الحساب مقيّد. ارفع appState جديداً ثم شغّلها يدوياً.`);
+      return;
     }
+    const now = Date.now();
+    if (now - child.startedMs > 15 * 60000) restartHistory.set(id, []);
+    const history = restartHistory.get(id) || [];
+    history.push(now);
+    restartHistory.set(id, history);
+    const delay = Math.min(30 * 60000, 120000 * 2 ** Math.min(history.length - 1, 4));
+    pushLog(id, "panel", `إعادة تشغيل تلقائية للجلسة ${id} بعد ${Math.round(delay / 1000)} ثانية (المحاولة ${history.length}).`);
+    setTimeout(() => { if (!processes.get(id)) { try { startSession(id); } catch (e) { pushLog(id, "error", e.message); } } }, delay).unref?.();
   });
   return getStatus(id);
 }
@@ -554,7 +555,7 @@ async function handle(req, res) {
         if (Date.now() - last < 1500) return sendJson(res, 429, { error: "أرسل ببطء: انتظر ثانية ونصف بين الرسائل." });
         lastRemoteSend.set(sessionId, Date.now());
       }
-      if (action === "send" && req.method === "POST") return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:send", threadID, text, replyTo: String(body.replyTo || "") }));
+      if (action === "send" && req.method === "POST") return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:send", threadID, text, replyTo: String(body.replyTo || ""), isGroup: body.isGroup }));
       if (action === "sendimage" && req.method === "POST") {
         const match = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image || ""));
         if (!match) return sendJson(res, 400, { error: "صورة غير صالحة." });
@@ -563,6 +564,8 @@ async function handle(req, res) {
         try { return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:sendimage", threadID, text, file, replyTo: String(body.replyTo || "") })); }
         catch (error) { try { fs.unlinkSync(file); } catch {} throw error; }
       }
+      if (action === "friends" && req.method === "GET") return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:friends" }));
+      if (action === "friendact" && req.method === "POST") return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:friendact", userID: String(body.userID || ""), text: String(body.act || "") }));
       if (action === "unsend" && req.method === "POST") { const buf = remoteBuffer(sessionId, threadID); buf.messages = buf.messages.filter(m => m.id !== String(body.messageID || "")); }
       if (["unsend", "rename", "members", "nickname"].includes(action) && (req.method === "POST" || action === "members")) {
         const last = lastRemoteSend.get(sessionId) || 0;

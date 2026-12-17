@@ -37,6 +37,7 @@
         <button class="nav-item" data-view="sessions"><span class="nav-icon">◉</span> إدارة الجلسات <b>03</b></button>
         <button class="nav-item" data-view="activity"><span class="nav-icon">⌁</span> سجل النشاط</button>
         <button class="nav-item" data-view="messenger"><span class="nav-icon">✉</span> ماسنجر</button>
+        <button class="nav-item" data-view="friends"><span class="nav-icon">☺</span> طلبات الصداقة</button>
         <button class="nav-item" data-view="remote"><span class="nav-icon">⌘</span> أوامر عن بعد</button>
         <button class="nav-item" data-view="music"><span class="nav-icon">♫</span> مركز الموسيقى</button>
       </nav>
@@ -90,6 +91,12 @@
             <form class="chat-compose" id="chatForm"><label class="chat-attach" title="إرسال صورة">🖼<input type="file" id="chatImage" accept="image/*" hidden></label><input id="chatInput" autocomplete="off" placeholder="اكتب رسالة…" disabled><button class="primary-btn" disabled id="chatSend">إرسال</button></form>
           </div>
         </div>
+      </section>
+
+      <section id="friendsView" class="view-section hidden">
+        <div class="hero-heading"><div><div class="eyebrow">FRIEND REQUESTS</div><h1>طلبات <span>الصداقة</span></h1><p>الطلبات الواردة إلى حساب البوت: اقبل أو ارفض.</p></div><button class="ghost-btn" id="friendsReload"><span>⟳</span> تحديث</button></div>
+        <div class="friends-bar"><select id="friendSession" class="remote-select"><option value="1">الجلسة 1</option><option value="2">الجلسة 2</option><option value="3">الجلسة 3</option></select><span class="muted" id="friendCount"></span></div>
+        <div class="friend-list" id="friendList"><div class="muted chat-empty">اختر جلسة شغّالة لعرض الطلبات.</div></div>
       </section>
 
       <section id="remoteView" class="view-section hidden">

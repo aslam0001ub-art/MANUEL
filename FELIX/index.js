@@ -2,6 +2,7 @@
 const edwinFca = (() => {
   const path = require("path");
   const { toCanonical } = require("./arabic-commands");
+const { installSendGovernor, createDM } = require("./dm-lib");
 const fs = require("fs");
   const candidates = [
     path.join(__dirname, "..", "edwin-fca"),
@@ -588,7 +589,15 @@ function createFlexibleFcaBridge(api) {
 }
 
 fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: false, autoMarkDelivery: false, autoMarkRead: false }, (err, api) => {
-  if (err) { writeBotStatus(false); console.log("خطأ الدخول:", String(err?.message || err || "").slice(0, 220)); return; }
+  if (err) {
+    writeBotStatus(false);
+    const text = String(err?.message || err?.error || err || "");
+    console.log("خطأ الدخول:", text.slice(0, 220));
+    // 3 = الكوكيز منتهية/محظورة: لا تعيد المحاولة تلقائياً (كل محاولة فاشلة تزيد الشك بالحساب). غير ذلك: 1 = أعد المحاولة بتأخير.
+    const authFailure = /checkpoint|logged.?out|login required|invalid app.?state|expired|not authenticated|c_user|appstate/i.test(text);
+    setTimeout(() => process.exit(authFailure ? 3 : 1), 500);
+    return;
+  }
 
   const BOT_ID = api.getCurrentUserID();
   currentBotId = BOT_ID;
@@ -1194,6 +1203,23 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   setInterval(() => writeBotStatus(reportedOnline), 10000).unref?.();
   console.log("✅ يعمل | ID:", BOT_ID);
   installSendMessageCompat(api, trackMsg);
+  const governor = installSendGovernor(api, { stateFile: path.join(DATA_DIR, "send-governor" + SESSION_SUFFIX + ".json"), log: (m) => console.log(m) });
+  api.dm = createDM(api, { log: (m) => console.log(m) });
+  // مراقب الاتصال: فحص خفيف كل ~25 دقيقة. الفشل المتكرر = إنهاء العملية ليعيد اللوحة تشغيلها (أو يتوقف إن كانت الكوكيز ميتة).
+  let healthFails = 0;
+  const healthTimer = setInterval(async () => {
+    try {
+      await getThreadListSafe(api, 1, null, ["INBOX"]);
+      healthFails = 0;
+    } catch (e) {
+      healthFails++;
+      const t = String(e?.message || e?.error || e || "");
+      console.log(`⚠️ فحص الاتصال فشل (${healthFails}): ${t.slice(0, 100)}`);
+      if (/checkpoint|logged.?out|login required|not authenticated/i.test(t)) process.exit(3);
+      if (healthFails >= 3) process.exit(1);
+    }
+  }, 25 * 60000 + Math.round(Math.random() * 5 * 60000));
+  healthTimer.unref?.();
   const hostingInfo = { platform: os.platform(), arch: os.arch(), node: process.version };
 
   if (loadData().appstateAutoRenew !== false) {
@@ -2214,6 +2240,18 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
           remoteThreadsCache = { at: Date.now(), list: out };
           return reply(id, { ok: true, threads: out });
         }
+        if (msg.type === "remote:friends") {
+          const list = (await fcaBridge.getFriendRequestsCompat()).map(r => ({ userID: String(r.userID), name: String(r.name || r.userID) }));
+          return reply(id, { ok: true, requests: list, supported: true });
+        }
+        if (msg.type === "remote:friendact") {
+          const uid = String(msg.userID || "");
+          if (!/^\d{5,30}$/.test(uid)) return reply(id, { ok: false, error: "معرّف غير صحيح." });
+          if (msg.text === "accept") await fcaBridge.acceptFriendRequestCompat(uid);
+          else if (msg.text === "reject") await fcaBridge.deleteFriendRequestCompat(uid);
+          else return reply(id, { ok: false, error: "إجراء غير معروف." });
+          return reply(id, { ok: true });
+        }
         if (!/^\d{5,30}$/.test(tid)) return reply(id, { ok: false, error: "معرّف المحادثة غير صحيح." });
         if (msg.type === "remote:history") {
           const hist = await new Promise((resolve, reject) => api.getThreadHistory(tid, 30, null, (e, h) => e ? reject(e) : resolve(h || [])));
@@ -2258,7 +2296,8 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
           return reply(id, { ok: true });
         }
         if (msg.type === "remote:send") {
-          await sendMessageAsync(api, text, tid, msg.replyTo ? String(msg.replyTo) : undefined);
+          if (msg.isGroup === false) await api.dm.send(tid, text, { replyTo: msg.replyTo, allowRepeat: true });
+          else await sendMessageAsync(api, text, tid, msg.replyTo ? String(msg.replyTo) : undefined);
           return reply(id, { ok: true });
         }
         if (msg.type === "remote:command") {

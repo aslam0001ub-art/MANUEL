@@ -141,7 +141,7 @@ document.addEventListener("click", async event => {
   else if (action === "config") openConfigModal(id);
 });
 function switchView(name) {
-  const labels = { overview: "نظرة عامة", sessions: "إدارة الجلسات", activity: "سجل النشاط", music: "مركز الموسيقى", messenger: "ماسنجر", remote: "أوامر عن بعد" };
+  const labels = { overview: "نظرة عامة", sessions: "إدارة الجلسات", activity: "سجل النشاط", music: "مركز الموسيقى", messenger: "ماسنجر", friends: "طلبات الصداقة", remote: "أوامر عن بعد" };
   $$(".view-section").forEach(section => section.classList.add("hidden"));
   $(`#${name}View`).classList.remove("hidden");
   $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === name));
