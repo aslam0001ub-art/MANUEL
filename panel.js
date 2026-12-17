@@ -169,7 +169,10 @@ function buildPanelStatus(online = true) {
     { id: "headers", name: "رؤوس أمان HTTP", enabled: true },
     { id: "csp", name: "سياسة CSP للواجهة", enabled: true },
     { id: "bodylimit", name: "حد حجم الطلبات", enabled: MAX_BODY_BYTES > 0 },
-    { id: "path", name: "منع اجتياز مسارات الملفات", enabled: true }
+    { id: "path", name: "منع اجتياز مسارات الملفات", enabled: true },
+    { id: "csrf", name: "حماية CSRF", enabled: true },
+    { id: "reqtimeout", name: "مهلة الطلبات", enabled: true },
+    { id: "recovery", name: "استعادة بعد الأعطال", enabled: true }
   ];
   return {
     service: "felix-panel",
@@ -338,7 +341,8 @@ function startSession(id) {
     // إعادة تشغيل تلقائية تصمد لأيام: تأخير متصاعد (دقيقتان ← 30 دقيقة) بلا سقف عدد المحاولات.
     // لا إعادة تشغيل إذا خرجت العملية بالكود 3 (كوكيز منتهية/حساب مقيّد): تكرار الدخول بكوكيز ميتة يضر الحساب.
     // إذا عملت الجلسة أكثر من 15 دقيقة متواصلة يُصفَّر العدّاد.
-    if (child.stopRequested || code === 0) return;
+    // إعادة التشغيل التلقائية معطّلة بطلب المالك: الجلسة تبقى متوقفة حتى تشغيلها يدويًا.
+    if (child.stopRequested || code === 0 || process.env.PANEL_AUTO_RESTART !== "1") return;
     if (code === 3) {
       pushLog(id, "panel", `الجلسة ${id} توقفت لأن الكوكيز منتهية أو الحساب مقيّد. ارفع appState جديداً ثم شغّلها يدوياً.`);
       return;
@@ -518,6 +522,14 @@ async function handle(req, res) {
   const token = getAuthSession(req);
   if (!token) return sendJson(res, 401, { error: "انتهت الجلسة. سجّل الدخول مجدداً." });
 
+  // CSRF: الطلبات المغيِّرة يجب أن تأتي من نفس الموقع
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    const origin = req.headers.origin;
+    let okOrigin = true;
+    if (origin) { try { okOrigin = new URL(origin).host === req.headers.host; } catch { okOrigin = false; } }
+    if (!okOrigin || req.headers["sec-fetch-site"] === "cross-site") return sendJson(res, 403, { error: "طلب مرفوض (CSRF)." });
+  }
+
   if (pathname === "/api/status" && req.method === "GET") {
     const panel = persistPanelStatus(true);
     const sessions = SESSION_IDS.map(getStatus);
@@ -677,6 +689,8 @@ const server = http.createServer((req, res) => {
   });
 });
 
+server.requestTimeout = 30000; // Request Timeout
+server.headersTimeout = 15000;
 server.listen(PORT, HOST, () => {
   console.log(`[PANEL] MANUEL control panel listening on ${HOST}:${PORT}`);
   persistPanelStatus(true);
