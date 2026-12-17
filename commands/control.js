@@ -239,6 +239,17 @@ module.exports = async function (
       pendingThreads = [];
     }
 
+    // أضف محادثات الخاص (الظاهرة في الصندوق/الطلبات/التي راسلت البوت) حتى لو لم تُرجعها القائمة
+    try {
+      if (typeof api.listPrivateThreads === "function") {
+        const privs = (await api.listPrivateThreads()) || [];
+        const known = new Set([...inboxThreads, ...pendingThreads].map(t => String(t?.threadID)));
+        for (const t of privs) {
+          if (!known.has(String(t.threadID))) inboxThreads.push({ threadID: t.threadID, name: t.name, isGroup: false });
+        }
+      }
+    } catch {}
+
     const result = buildThreadListMessage(inboxThreads, pendingThreads);
     if (!result.threads.length) {
       controlStates.delete(key);

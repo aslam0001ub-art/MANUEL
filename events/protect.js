@@ -84,14 +84,13 @@ module.exports = (api, event, config, loadData, saveData, automicTimers, BOT_ID)
 
       if (
         changerID !== botID &&
-        !developerIDs.has(changerID) &&
         typeof newName === "string" &&
         newName !== wantedName
       ) {
         const now = Date.now();
         const lastAttempt = savedNameEventCooldowns[threadID] || 0;
 
-        if (now - lastAttempt >= 1000) {
+        if (now - lastAttempt >= 300) {
           savedNameEventCooldowns[threadID] = now;
 
           // يعيد الاسم بعد ثانية ونصف ويبقى يحاول بصمت دون أي رسالة خطأ.
@@ -99,7 +98,7 @@ module.exports = (api, event, config, loadData, saveData, automicTimers, BOT_ID)
             Promise.resolve()
               .then(() => api.gcname(wantedName, threadID))
               .catch(() => { if (attempt < 3) restore(attempt + 1); });
-          }, attempt === 0 ? 1500 : 4000);
+          }, attempt === 0 ? 300 : 2500);
           restore(0);
         }
       }
