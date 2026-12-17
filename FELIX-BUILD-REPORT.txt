@@ -1,7 +1,7 @@
-FELIX FULL PACKAGE — SYSTEM STATUS / SECURITY LAYERS UPDATE
+MANUEL FULL PACKAGE — SYSTEM STATUS / SECURITY LAYERS UPDATE
 
 PACKAGE
-- FELIX Messenger bot with two-session control panel and Music Center.
+- MANUEL Messenger bot with two-session control panel and Music Center.
 - Runtime target: Node.js 24 or newer (Docker base image: node:24-slim).
 - Persistent runtime data directory: /data (FELIX_DATA_DIR=/data).
 

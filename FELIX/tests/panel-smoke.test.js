@@ -100,7 +100,7 @@ test("panel boots securely, serves the music page and exposes live status endpoi
     assert.ok(Array.isArray(status.system.protectionLayers));
     assert.ok(status.system.protectionLayers.length >= 7);
     assert.ok(status.system.protectionLayers.every(layer => typeof layer.enabled === "boolean"));
-    assert.deepEqual(status.sessions.map(item => item.id), ["1", "2"]);
+    assert.deepEqual(status.sessions.map(item => item.id), ["1", "2", "3"]);
 
     const musicResponse = await fetch(`http://127.0.0.1:${port}/api/music/status`, { headers: { cookie } });
     assert.equal(musicResponse.status, 200);

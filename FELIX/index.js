@@ -1,7 +1,8 @@
 "use strict";
 const edwinFca = (() => {
   const path = require("path");
-  const fs = require("fs");
+  const { toCanonical } = require("./arabic-commands");
+const fs = require("fs");
   const candidates = [
     path.join(__dirname, "..", "edwin-fca"),
     path.join(process.cwd(), "edwin-fca"),
@@ -65,14 +66,14 @@ const COMMANDS_DIR = resolveExistingDir([
   path.join(__dirname, "commands"),
   path.join(ROOT, "commands"),
   path.join(process.cwd(), "commands"),
-  path.join(process.cwd(), "FELIX", "commands")
+  path.join(process.cwd(), "MANUEL", "commands")
 ]);
 
 const EVENTS_DIR = resolveExistingDir([
   path.join(__dirname, "events"),
   path.join(ROOT, "events"),
   path.join(process.cwd(), "events"),
-  path.join(process.cwd(), "FELIX", "events")
+  path.join(process.cwd(), "MANUEL", "events")
 ]);
 
 const DATA_DIR = path.resolve(process.env.FELIX_DATA_DIR || path.join(os.tmpdir(), "felix-data"));
@@ -176,14 +177,14 @@ function getSessionDeveloperSettings(src = {}) {
 
 const devSettings = getSessionDeveloperSettings(savedConfig);
 const config = {
-  BOT_NAME: String(sessionConfig.BOT_NAME || savedConfig.BOT_NAME || "FELIX"),
-  BOT_NICK: String(sessionConfig.BOT_NICK || savedConfig.BOT_NICK || "FELIX"),
+  BOT_NAME: String(sessionConfig.BOT_NAME || savedConfig.BOT_NAME || "MANUEL"),
+  BOT_NICK: String(sessionConfig.BOT_NICK || savedConfig.BOT_NICK || "MANUEL"),
   NICK_GUARD_ENABLED: Boolean(sessionConfig.NICK_GUARD_ENABLED ?? savedConfig.NICK_GUARD_ENABLED ?? false),
   DEV_ID: devSettings.id,
   DEV_IDS: devSettings.ids,
-  DEV_NICK: String(sessionConfig.DEV_NICK || (SESSION_ID === "1" ? savedConfig.DEV_NICK : "") || "FELIX DEVELOPER"),
+  DEV_NICK: String(sessionConfig.DEV_NICK || (SESSION_ID === "1" ? savedConfig.DEV_NICK : "") || "MANUEL DEVELOPER"),
   DEV_NICK_GUARD_ENABLED: Boolean(sessionConfig.DEV_NICK_GUARD_ENABLED ?? (SESSION_ID === "1" ? savedConfig.DEV_NICK_GUARD_ENABLED : undefined) ?? false),
-  DEV_NAME: String(sessionConfig.DEV_NAME || savedConfig.DEV_NAME || "FELIX DEVELOPER"),
+  DEV_NAME: String(sessionConfig.DEV_NAME || savedConfig.DEV_NAME || "MANUEL DEVELOPER"),
   DEV_PROFILE_URL: String(sessionConfig.DEV_PROFILE_URL || savedConfig.DEV_PROFILE_URL || "")
 };
 
@@ -247,7 +248,7 @@ let accountSafetyCooldownUntil = 0;
 
 const RANDOM_WORDS = [
   "برق", "سحاب", "شفق", "نجم", "صقر", "موج", "فجر", "قمة", "أفق", "عاصفة",
-  "FELIX", "edwin-fca", "Railway", "MQTT", "GraphQL", "Cipher", "Pulse"
+  "MANUEL", "edwin-fca", "Railway", "MQTT", "GraphQL", "Cipher", "Pulse"
 ];
 
 const RANDOM_KAZA = [
@@ -375,6 +376,16 @@ async function fetchPinterestImages(query, limit = 5) {
     } catch {}
   }
   return [...urls].slice(0, limit);
+}
+
+function invokeCb(api, method, args, timeoutMs = 30000) {
+  return new Promise((resolve, reject) => {
+    const fn = api && api[method];
+    if (typeof fn !== "function") return reject(new Error(`الميزة غير مدعومة: ${method}`));
+    const t = setTimeout(() => reject(new Error("انتهت المهلة.")), timeoutMs);
+    const done = (e, r) => { clearTimeout(t); e ? reject(e instanceof Error ? e : new Error(String(e?.error || e?.message || e))) : resolve(r); };
+    try { const r = fn.call(api, ...args, done); if (r && typeof r.then === "function") r.then(v => done(null, v), done); } catch (e) { done(e); }
+  });
 }
 
 const commands = {};
@@ -1512,6 +1523,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       args = body.trim().split(/\s+/); cmd = args[0].toLowerCase();
     }
     if (!cmd) return;
+    if (!commands[cmd]) { const canon = toCanonical(cmd); if (canon !== cmd && commands[canon]) { cmd = canon; args[0] = canon; } }
     if (args.rawText === undefined) {
       const line = body.startsWith(PREFIX) ? body.slice(PREFIX.length) : body.replace(/^(?:\/|!)/, "");
       args.rawText = line.match(/^\s*\S+(?:\s+([\s\S]*))?$/)?.[1] || "";
@@ -2151,13 +2163,34 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       senderName: String(m?.senderName || ""),
       body: decryptPayload(String(m?.body || "")),
       ts: Number(m?.timestamp) || Date.now(),
+      replyTo: String(m?.messageReply?.messageID || m?.replyToMessageId || m?.replyTo || ""),
+      replyBody: decryptPayload(String(m?.messageReply?.body || "")).slice(0, 120),
+      replySender: String(m?.messageReply?.senderID || ""),
       attachments: (Array.isArray(m?.attachments) ? m.attachments : []).slice(0, 6).map(a => ({
         type: String(a?.type || "file"),
         url: String(a?.largePreviewUrl || a?.url || a?.previewUrl || a?.thumbnailUrl || "").slice(0, 1500),
         name: String(a?.filename || a?.name || "").slice(0, 80)
       }))
     });
-    remotePush = (ev) => { try { process.send({ type: "remote:event", threadID: String(ev.threadID || ""), message: remoteMessageShape(ev) }); } catch {} };
+    const nameCache = new Map();
+    const resolveNames = async (ids) => {
+      const need = [...new Set(ids.map(String).filter(i => /^\d{5,30}$/.test(i) && !nameCache.has(i)))].slice(0, 60);
+      if (need.length && typeof api.getUserInfo === "function") {
+        const res = await new Promise((resolve) => {
+          const t = setTimeout(() => resolve({}), 10000);
+          try { api.getUserInfo(need, (e, r) => { clearTimeout(t); resolve(e ? {} : (r || {})); }); } catch { clearTimeout(t); resolve({}); }
+        });
+        for (const i of need) { const u = res?.[i]; const n = String(u?.name || u?.fullName || u?.firstName || "").trim(); if (n) nameCache.set(i, n); }
+      }
+    };
+    const nameOf = (id) => nameCache.get(String(id)) || "";
+    const shapeWithNames = async (list) => {
+      const shaped = list.map(remoteMessageShape);
+      await resolveNames(shaped.flatMap(m => [m.sender, m.replySender]));
+      for (const m of shaped) { m.senderName = nameOf(m.sender) || m.senderName || ""; m.replySenderName = nameOf(m.replySender); }
+      return shaped;
+    };
+    remotePush = (ev) => { shapeWithNames([ev]).then(([message]) => process.send({ type: "remote:event", threadID: String(ev.threadID || ""), message })).catch(() => {}); };
     const reply = (id, payload) => { try { process.send({ type: "remote:result", id, ...payload }); } catch {} };
     process.on("message", async (msg) => {
       if (!msg || typeof msg !== "object" || !String(msg.type || "").startsWith("remote:")) return;
@@ -2184,20 +2217,48 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
         if (!/^\d{5,30}$/.test(tid)) return reply(id, { ok: false, error: "معرّف المحادثة غير صحيح." });
         if (msg.type === "remote:history") {
           const hist = await new Promise((resolve, reject) => api.getThreadHistory(tid, 30, null, (e, h) => e ? reject(e) : resolve(h || [])));
-          return reply(id, { ok: true, botID: String(BOT_ID), messages: hist.map(remoteMessageShape) });
+          return reply(id, { ok: true, botID: String(BOT_ID), messages: await shapeWithNames(hist), me: nameOf(BOT_ID) });
+        }
+        if (msg.type === "remote:unsend") {
+          const mid = String(msg.messageID || "");
+          if (!mid) return reply(id, { ok: false, error: "معرّف الرسالة مفقود." });
+          await invokeCb(api, "unsendMessage", [mid]);
+          return reply(id, { ok: true });
+        }
+        if (msg.type === "remote:rename") {
+          const title = String(msg.text || "").trim().slice(0, 100);
+          if (!title) return reply(id, { ok: false, error: "الاسم فارغ." });
+          const d = loadData(); if (d?.nameLocks?.[tid] || d?.groupNames?.[tid]) { /* حماية الاسم تعيده؛ نحدّث القيمة المحفوظة إن وُجدت */ }
+          await invokeCb(api, "setTitle", [title, tid]);
+          remoteThreadsCache = { at: 0, list: null };
+          return reply(id, { ok: true });
+        }
+        if (msg.type === "remote:members") {
+          const info = await getThreadInfoSafe(api, tid);
+          const ids = (info?.participantIDs || []).map(String);
+          await resolveNames(ids);
+          const nicks = info?.nicknames || {};
+          const admins = new Set((info?.adminIDs || []).map(x => String(x?.id || x)));
+          return reply(id, { ok: true, title: String(info?.threadName || info?.name || ""), members: ids.map(i => ({ id: i, name: nameOf(i) || i, nickname: String(nicks[i] || ""), admin: admins.has(i), me: i === String(BOT_ID) })) });
+        }
+        if (msg.type === "remote:nickname") {
+          const uid = String(msg.userID || "");
+          if (!/^\d{5,30}$/.test(uid)) return reply(id, { ok: false, error: "معرّف الشخص غير صحيح." });
+          await invokeCb(api, "changeNickname", [String(msg.text || "").slice(0, 60), tid, uid]);
+          return reply(id, { ok: true });
         }
         const text = String(msg.text || "").trim();
-        if (!text) return reply(id, { ok: false, error: "النص فارغ." });
+        if (!text && msg.type !== "remote:sendimage") return reply(id, { ok: false, error: "النص فارغ." });
         if (msg.type === "remote:sendimage") {
           const file = String(msg.file || "");
           if (!file.startsWith(os.tmpdir()) || !fs.existsSync(file)) return reply(id, { ok: false, error: "ملف الصورة غير موجود." });
           const stream = fs.createReadStream(file);
-          try { await triggerTypingCompat(api, tid); await sendMessageAsync(api, { body: String(msg.text || ""), attachment: stream }, tid); }
+          try { await triggerTypingCompat(api, tid); await sendMessageAsync(api, { body: String(msg.text || ""), attachment: stream }, tid, msg.replyTo ? String(msg.replyTo) : undefined); }
           finally { try { stream.destroy(); } catch {} try { fs.unlinkSync(file); } catch {} }
           return reply(id, { ok: true });
         }
         if (msg.type === "remote:send") {
-          await sendMessageAsync(api, text, tid);
+          await sendMessageAsync(api, text, tid, msg.replyTo ? String(msg.replyTo) : undefined);
           return reply(id, { ok: true });
         }
         if (msg.type === "remote:command") {

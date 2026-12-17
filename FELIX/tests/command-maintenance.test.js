@@ -47,11 +47,11 @@ test("angel accepts Arabic seconds/minutes suffixes and English equivalents", ()
   assert.equal(modules.parseInterval("-1s"), null);
 });
 
-test("FELIX web panel and two-session interface are included in the full package", () => {
+test("MANUEL web panel and two-session interface are included in the full package", () => {
   const root = path.resolve(__dirname, "../..");
   assert.equal(fs.existsSync(path.join(root, "panel.js")), true);
   assert.equal(fs.existsSync(path.join(root, "public", "index.html")), true);
-  assert.equal(fs.existsSync(path.join(root, "FELIX", "panel.js")), false);
+  assert.equal(fs.existsSync(path.join(root, "MANUEL", "panel.js")), false);
 });
 
 test("legacy command reply IDs are translated to the FCA replyToMessage argument", async () => {

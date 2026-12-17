@@ -32,7 +32,7 @@ test("session sends an image attachment and removes its temporary copy after cal
       stream.on("end", () => { imageBuffer = Buffer.concat(chunks); callback(null, { messageID: "sent-image" }); });
       stream.resume();
     }};
-    await session(api, { threadID: "12345", messageID: "reply-1" }, ["session"], Date.now() - 5000, () => ({}), () => {}, {}, { BOT_NAME: "FELIX" });
+    await session(api, { threadID: "12345", messageID: "reply-1" }, ["session"], Date.now() - 5000, () => ({}), () => {}, {}, { BOT_NAME: "MANUEL" });
     assert.equal(captured.threadID, "12345");
     assert.match(captured.payload.body, /مدة تشغيل الواجهة: 1 ساعة/);
     assert.match(captured.payload.body, /مدة تشغيل النظام: 2 ساعة/);
@@ -69,7 +69,7 @@ test("session image is a freshly rendered PNG and changes with each capture", as
   assert.match(svg, /مدة تشغيل الواجهة/);
   assert.match(svg, /حالة الجلستين/);
   assert.match(svg, /مدة تشغيل النظام/);
-  assert.match(svg, /طبقات حماية FELIX/);
+  assert.match(svg, /طبقات حماية MANUEL/);
   assert.match(svg, /Test CPU/);
   assert.match(svg, /الأنوية المنطقية: 8/);
   assert.match(svg, /تقييد الدخول · غير مفعّلة/);
@@ -82,7 +82,7 @@ test("session image is a freshly rendered PNG and changes with each capture", as
 });
 
 
-test("statistics are stored separately for the two FELIX sessions", () => {
+test("statistics are stored separately for the two MANUEL sessions", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "felix-stats-sessions-"));
   try {
     for (const id of ["1", "2"]) {

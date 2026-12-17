@@ -12,7 +12,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, automic
   saveData(data);
 
   if (threadID) {
-    await api.sendMessage(`🔓 ${config?.BOT_NAME || "FELIX"} is now open to everyone.`, threadID);
+    await api.sendMessage(`🔓 ${config?.BOT_NAME || "MANUEL"} is now open to everyone.`, threadID);
   }
   return true;
 };

@@ -1,0 +1,20 @@
+{
+  "globalDelays": [],
+  "globalMessage": "",
+  "groups": {
+    "chat-3": {
+      "message": "Hello",
+      "delays": [
+        {
+          "token": "1ث",
+          "ms": 1000
+        },
+        {
+          "token": "1ث",
+          "ms": 1000
+        }
+      ],
+      "enabled": true
+    }
+  }
+}

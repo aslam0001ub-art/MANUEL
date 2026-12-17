@@ -54,6 +54,7 @@ function buildSvg(data = {}) {
   const sessions = Array.isArray(data.sessions) ? data.sessions : [];
   const s1 = sessions.find(item => String(item.id) === "1") || {};
   const s2 = sessions.find(item => String(item.id) === "2") || {};
+  const s3 = sessions.find(item => String(item.id) === "3") || {};
   const panelUptime = safeText(data.panelUptime, "غير متاح", 40);
   const systemUptime = safeText(data.systemUptime, "غير متاح", 40);
   const system = data.system && typeof data.system === "object" ? data.system : {};
@@ -64,7 +65,7 @@ function buildSvg(data = {}) {
   const platform = safeText(system.platform || data.platform, "غير معروف", 40);
   const layers = Array.isArray(system.protectionLayers) ? system.protectionLayers : [];
   const capturedAt = safeText(data.capturedAt, "غير معروف", 60);
-  const botName = safeText(data.botName, "FELIX", 30);
+  const botName = safeText(data.botName, "MANUEL", 30);
   const sessionId = safeText(data.sessionId, "1", 4);
   const metricCards = [
     { label: "إجمالي الرسائل", value: data.messages, accent: "#9a7dff", icon: "✉" },
@@ -106,7 +107,7 @@ function buildSvg(data = {}) {
   <g>
     <rect x="62" y="58" width="64" height="64" rx="19" fill="#211b3f" stroke="#7254bc" stroke-width="1.5"/>
     <text x="94" y="104" text-anchor="middle" fill="#eee5ff" font-family="Inter, DejaVu Sans, sans-serif" font-size="44" font-weight="900">F</text>
-    ${text(1110, 82, "FELIX · مركز حالة التشغيل", { size: 27, weight: 800, anchor: "start" })}
+    ${text(1110, 82, "MANUEL · مركز حالة التشغيل", { size: 27, weight: 800, anchor: "start" })}
     ${text(1110, 111, "تقرير مباشر من لوحة التحكم · يتم إنشاء صورة جديدة عند كل طلب", { size: 16, fill: "#858da9", anchor: "start" })}
   </g>
   <line x1="62" y1="146" x2="1138" y2="146" stroke="#2c2947"/>
@@ -121,9 +122,10 @@ function buildSvg(data = {}) {
   ${text(578, 250, systemUptime, { size: 27, fill: "#8bd5ff", weight: 800, anchor: "start" })}
   ${text(578, 278, `النظام: ${platform} · ${architecture}`, { size: 15, fill: "#b8bfd5", anchor: "start" })}
 
-  ${text(1138, 348, "حالة الجلستين", { size: 19, weight: 700, anchor: "start" })}
+  ${text(1138, 348, "حالة الجلسات", { size: 19, weight: 700, anchor: "start" })}
   ${sessionPill(62, 316, "الجلسة 01", s1.running === true)}
   ${sessionPill(266, 316, "الجلسة 02", s2.running === true)}
+  ${sessionPill(470, 316, "الجلسة 03", s3.running === true)}
   ${text(1138, 382, `حساب البوت الحالي: ${botName} · جلسة ${sessionId} · ${currentOnline ? "يعمل" : "متوقف"}`, { size: 16, fill: "#878faa", anchor: "start" })}
 
   <rect x="62" y="414" width="1076" height="158" rx="18" fill="#151d35" stroke="#30294f"/>
@@ -137,13 +139,13 @@ function buildSvg(data = {}) {
   ${text(578, 555, `مدة الواجهة: ${panelUptime}`, { size: 16, fill: "#aeb8d2", anchor: "start" })}
 
   <rect x="62" y="592" width="1076" height="210" rx="18" fill="#151d35" stroke="#30294f"/>
-  ${text(1105, 630, "طبقات حماية FELIX", { size: 21, weight: 800, anchor: "start" })}
+  ${text(1105, 630, "طبقات حماية MANUEL", { size: 21, weight: 800, anchor: "start" })}
   ${layers.map((layer, index) => { const col = index % 2; const row = Math.floor(index / 2); const x = col === 0 ? 620 : 92; const y = 668 + row * 31; const ok = layer.enabled === true; return `<g><circle cx="${x + 470}" cy="${y - 6}" r="5" fill="${ok ? "#56e0ad" : "#ff8298"}"/>${text(x + 450, y, `${safeText(layer.name, "طبقة", 42)} · ${ok ? "مفعّلة" : "غير مفعّلة"}`, { size: 15, fill: ok ? "#c7f6e4" : "#ff9eae", anchor: "start" })}</g>`; }).join("")}
 
   ${cards}
   <line x1="62" y1="1050" x2="1138" y2="1050" stroke="#2c2947"/>
   ${text(1138, 1080, `آخر التقاط: ${capturedAt}`, { size: 16, fill: "#939bb4", anchor: "start" })}
-  <text x="62" y="1080" fill="#7f729e" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700">FELIX CONTROL · LIVE SYSTEM SNAPSHOT</text>
+  <text x="62" y="1080" fill="#7f729e" font-family="Inter, DejaVu Sans, sans-serif" font-size="15" font-weight="700">MANUEL CONTROL · LIVE SYSTEM SNAPSHOT</text>
 </svg>`;
 }
 

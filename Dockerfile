@@ -1,4 +1,4 @@
-FROM node:24-slim
+FROM node:26-slim
 
 ENV DEBIAN_FRONTEND=noninteractive \
     FELIX_DATA_DIR=/data \

@@ -1,7 +1,7 @@
 "use strict";
 
 /*
- * FELIX-FELIX shared group-operation scheduler.
+ * FELIX-MANUEL shared group-operation scheduler.
  * All thread reads and group nickname/title writes are serialized per API session.
  * It does not retry failed changes automatically; rate-limit errors pause queued work.
  */
@@ -150,7 +150,7 @@ function rateLimitCooldown(state) {
 
   if (Date.now() - state.lastNoticeAt >= 10000) {
     console.log(
-      "[FELIX OPERATION GUARD] Rate limit detected; pausing group operations for",
+      "[MANUEL OPERATION GUARD] Rate limit detected; pausing group operations for",
       Math.ceil(cooldown / 1000), "seconds."
     );
     state.lastNoticeAt = Date.now();
@@ -175,7 +175,7 @@ function enqueue(api, kind, key, run, priority = 0, options) {
   }
 
   if (state.queue.length >= state.options.maxQueueSize) {
-    return Promise.reject(new Error("FELIX group-operation queue is full; request was not sent"));
+    return Promise.reject(new Error("MANUEL group-operation queue is full; request was not sent"));
   }
 
   let resolveTask;
@@ -206,7 +206,7 @@ function enqueue(api, kind, key, run, priority = 0, options) {
 function scheduleDrain(state) {
   if (state.draining) return;
   setImmediate(() => drain(state).catch(error => {
-    console.log("[FELIX OPERATION GUARD] Queue error:", error && (error.message || error));
+    console.log("[MANUEL OPERATION GUARD] Queue error:", error && (error.message || error));
   }));
 }
 
@@ -402,10 +402,10 @@ function installThreadOperationGuard(api, options = {}) {
 
   installed.add(api);
   if (wrapped.length) {
-    console.log("[FELIX OPERATION GUARD] Installed:", wrapped.join(", "));
+    console.log("[MANUEL OPERATION GUARD] Installed:", wrapped.join(", "));
   }
   if (warnings.length) {
-    console.log("[FELIX OPERATION GUARD] Warnings:", warnings.join("; "));
+    console.log("[MANUEL OPERATION GUARD] Warnings:", warnings.join("; "));
   }
   return { installed: true, alreadyInstalled: false, wrapped, warnings };
 }

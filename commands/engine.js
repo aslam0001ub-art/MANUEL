@@ -101,7 +101,7 @@ function schedule(api, threadID, item) {
     job.timer = longTimeout(async () => {
       if (job.stopped || active.get(threadID) !== job) return;
       try { await send(api, threadID, item.text); }
-      catch (error) { console.error("[FELIX ENGINE]", error?.message || error); }
+      catch (error) { console.error("[MANUEL ENGINE]", error?.message || error); }
       tick();
     }, item.intervalMs);
   };

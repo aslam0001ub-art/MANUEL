@@ -6,7 +6,7 @@ module.exports = {
     name: "uptime",
     aliases: ["up", "تشغيل"],
     version: "1.0.0",
-    author: "Felix",
+    author: "Manuel",
     role: 0,
     description: "عرض وقت تشغيل البوت",
     category: "system",

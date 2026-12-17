@@ -500,7 +500,7 @@ const h = {};
 
 h.owner = async (api, e, a, s, load, save, t, c) => {
   const list = owners(load() || {}, c);
-  const name = String(c?.DEV_NAME || "FELIX DEVELOPER");
+  const name = String(c?.DEV_NAME || "MANUEL DEVELOPER");
   const profile = String(c?.DEV_PROFILE_URL || "غير محدد");
   return send(
     api,
@@ -798,11 +798,11 @@ h.autoreply = async (api, e, a, s, load, save, t, c, host, sent, bot, built, cus
   if (!rows.length) return send(api, e, "Enter at least one reply text.");
   d.autoReplyMessages = add ? [...d.autoReplyMessages, ...rows] : rows;
   save(d);
-  return send(api, e, `${rows.length} random reply text(s) saved. Use /autoreply on to enable.`);
+  return send(api, e, `تم حفظ ${rows.length} رد عشوائي. فعّلها بالأمر: رد_تلقائي تشغيل`);
 };
 
 h.ping = async (api, e) =>
-  send(api, e, `🏓 Pong${Number(e?.timestamp) > 0 ? ` — ${Math.max(0, Date.now() - Number(e.timestamp))}ms` : ""}`);
+  send(api, e, `🏓 أنا هنا، جاهز للخدمة${Number(e?.timestamp) > 0 ? ` · الاستجابة ${Math.max(0, Date.now() - Number(e.timestamp))} مللي ثانية` : ""}`);
 
 h.info = async (api, e, a) => {
   const target = String(a?.[1] || e.threadID);
@@ -812,21 +812,21 @@ h.info = async (api, e, a) => {
       api,
       e,
       [
-        "📌 CHAT INFO",
-        `Name: ${x?.threadName || x?.name || "Private chat"}`,
-        `Chat ID: ${target}`,
-        `Type: ${x?.isGroup ? "Group" : "Private"}`,
-        `Members: ${x?.participantIDs?.length || 0}`,
-        `Group admins: ${x?.adminIDs?.length || 0}`
+        "📌 بيانات المحادثة",
+        `الاسم: ${x?.threadName || x?.name || "محادثة خاصة"}`,
+        `رقم المحادثة: ${target}`,
+        `النوع: ${x?.isGroup ? "مجموعة" : "خاصة"}`,
+        `الأعضاء: ${x?.participantIDs?.length || 0}`,
+        `المشرفون: ${x?.adminIDs?.length || 0}`
       ].join("\n")
     );
   } catch (err) {
-    return send(api, e, `Could not read chat info: ${err?.message || err}`);
+    return send(api, e, `تعذّر قراءة بيانات المحادثة: ${err?.message || err}`);
   }
 };
 
 h.id = async (api, e, a) =>
-  send(api, e, `Chat ID: ${e?.threadID || "unknown"}\nUser ID: ${a[1] || mentionID(e) || e?.senderID || "unknown"}`);
+  send(api, e, `🆔 رقم المحادثة: ${e?.threadID || "غير معروف"}\n👤 رقم المستخدم: ${a[1] || mentionID(e) || e?.senderID || "غير معروف"}`);
 
 h.profile = async (api, e, a) => {
   const id = String(a[1] || mentionID(e) || e?.senderID || "");
@@ -867,7 +867,7 @@ h.time = async (api, e) =>
   );
 
 h.uptime = async (api, e, a, start, load, save, t, c) =>
-  send(api, e, `${c?.BOT_NAME || "FELIX"} uptime: ${duration(Date.now() - Number(start || Date.now()))}`);
+  send(api, e, `${c?.BOT_NAME || "MANUEL"} uptime: ${duration(Date.now() - Number(start || Date.now()))}`);
 
 h.chats = async (api, e) => {
   try {
@@ -934,9 +934,9 @@ h.status = async (api, e, a, start, load, save, t, c) => {
     api,
     e,
     [
-      `🟢 ${c?.BOT_NAME || "FELIX"} STATUS`,
+      `🟢 ${c?.BOT_NAME || "MANUEL"} STATUS`,
       "State: ONLINE",
-      `Bot: ${c?.BOT_NAME || "FELIX"}`,
+      `Bot: ${c?.BOT_NAME || "MANUEL"}`,
       `Uptime: ${duration(Date.now() - Number(start || Date.now()))}`,
       `Messages: ${x.messages || 0}`,
       `Commands: ${x.commands || 0}`,
@@ -954,11 +954,11 @@ h.settings = async (api, e, a, s, load, save, t, c) => {
     e,
     [
       `⚙️ ${c?.BOT_NAME || "BOT"} SETTINGS`,
-      `Developer: ${c?.DEV_NAME || "FELIX DEVELOPER"}`,
+      `Developer: ${c?.DEV_NAME || "MANUEL DEVELOPER"}`,
       `Developer profile: ${c?.DEV_PROFILE_URL || "غير محدد"}`,
       `Prefix: ${d.prefix || "/"}`,
       `Public mode: ${d.publicMode === true ? "ON" : "OFF"}`,
-      `Bot nickname: ${c?.BOT_NICK || "FELIX"}`,
+      `Bot nickname: ${c?.BOT_NICK || "MANUEL"}`,
       `Nickname guard: ${c?.NICK_GUARD_ENABLED === false ? "OFF" : "ON"}`,
       `Admins: ${(d.admins || []).length}`,
       `Auto-reply texts: ${(d.autoReplyMessages || []).length}`,

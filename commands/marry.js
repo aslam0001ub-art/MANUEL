@@ -3,7 +3,7 @@ module.exports = {
     name: "زواج",
     version: "1.0.0",
     hasPermssion: 0,
-    credits: "Felix",
+    credits: "Manuel",
     description: "يجمعك مع فتاة عشوائية من المجموعة",
     commandCategory: "fun",
     usages: "زواج",

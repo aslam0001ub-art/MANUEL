@@ -224,7 +224,7 @@ async function musicCommand(api, event, args) {
     const stream = fs.createReadStream(outputFile);
     try {
       await sendMessage(api, {
-        body: `🎵 ${title}\n🎤 ${channel}\n⏱️ ${duration}\n\nFELIX MUSIC`,
+        body: `🎵 ${title}\n🎤 ${channel}\n⏱️ ${duration}\n\nMANUEL MUSIC`,
         attachment: [stream]
       }, threadID, messageID);
     } finally {
@@ -236,7 +236,7 @@ async function musicCommand(api, event, args) {
     const message = `❌ تعذر إرسال الملف الصوتي: ${String(error?.message || error).slice(0, 300)}` +
       (fallbackUrl ? `\nيمكنك فتح نتيجة البحث من هنا:\n${fallbackUrl}` : "");
     try { await sendMessage(api, message, threadID, messageID); } catch (sendError) {
-      console.log("[FELIX MUSIC ERROR]", sendError?.message || sendError);
+      console.log("[MANUEL MUSIC ERROR]", sendError?.message || sendError);
     }
   } finally {
     tryUnsend(api, waitMessageID);
@@ -245,12 +245,12 @@ async function musicCommand(api, event, args) {
       for (const name of fs.readdirSync(cacheDir)) {
         if (!name.startsWith(tempStem)) continue;
         try { await fs.promises.rm(path.join(cacheDir, name), { force: true }); } catch (error) {
-          console.log("[FELIX MUSIC CLEANUP]", error?.message || error);
+          console.log("[MANUEL MUSIC CLEANUP]", error?.message || error);
         }
       }
     } else if (outputFile) {
       try { await fs.promises.rm(outputFile, { force: true }); } catch (error) {
-        console.log("[FELIX MUSIC CLEANUP]", error?.message || error);
+        console.log("[MANUEL MUSIC CLEANUP]", error?.message || error);
       }
     }
   }

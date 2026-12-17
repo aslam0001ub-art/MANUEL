@@ -1,7 +1,7 @@
 {
-  "name": "felix-messenger-bot",
+  "name": "manuel-messenger-bot",
   "version": "1.0.0",
-  "description": "FELIX Messenger bot with a two-session web control panel",
+  "description": "MANUEL Messenger bot with a two-session web control panel",
   "main": "FELIX/index.js",
   "scripts": {
     "start": "node panel.js",
@@ -18,6 +18,6 @@
     "es5-ext": "0.10.53"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   }
 }

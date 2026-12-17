@@ -92,7 +92,7 @@ async function session(api, event, args, startTime, loadData, saveData, timers, 
     const summary = stats.summary("all") || {};
     const systemUptimeSeconds = Math.max(0, Number(panel.system.systemUptimeSeconds) || 0);
     const systemUptime = systemUptimeSeconds ? formatDuration(systemUptimeSeconds * 1000) : "غير متاح";
-    const botName = String(config?.BOT_NAME || config?.BOT_NICK || "FELIX");
+    const botName = String(config?.BOT_NAME || config?.BOT_NICK || "MANUEL");
     const sessionId = String(process.env.FELIX_SESSION_ID || "1");
     const memory = process.memoryUsage();
     const memoryMB = (memory.rss / 1024 / 1024).toFixed(1);
@@ -119,7 +119,7 @@ async function session(api, event, args, startTime, loadData, saveData, timers, 
     await fs.promises.writeFile(tempFile, image, { mode: 0o600, flag: "wx" });
 
     const caption = [
-      `👑 ${botName} — FELIX LIVE STATUS`,
+      `👑 ${botName} — MANUEL LIVE STATUS`,
       `🖥️ الواجهة: ${panel.online ? "متصلة" : "غير متاحة / لم يصل تحديث حديث"}`,
       `⏱️ مدة تشغيل الواجهة: ${panel.uptime}`,
       `🤖 حالة البوت: يعمل الآن · الجلسة ${sessionId}`,

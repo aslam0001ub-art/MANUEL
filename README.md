@@ -1,10 +1,10 @@
-# FELIX — Messenger Bot & Two-Session Control Panel
+# MANUEL — Messenger Bot & Three-Session Control Panel
 
-A private web control panel for two independent FELIX Messenger sessions. Each session has its own login state, runtime data, statistics, developer IDs, bot nickname, and nickname-protection settings. On first start, the panel copies `config.example.json` into the selected data directory as `config.json` when no runtime configuration exists.
+A private web control panel for three independent MANUEL Messenger sessions. Each session has its own login state, runtime data, statistics, developer IDs, bot nickname, and nickname-protection settings. On first start, the panel copies `config.example.json` into the selected data directory as `config.json` when no runtime configuration exists.
 
 ## Requirements
 
-- Node.js 24 or newer
+- Node.js 26 or newer
 - npm
 - FFmpeg and yt-dlp (installed automatically by the included Dockerfile)
 - A valid Messenger appState JSON for each account

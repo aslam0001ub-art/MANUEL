@@ -66,10 +66,10 @@ $("#logoutBtn").addEventListener("click", async () => {
 function renderSessionCard(session, large = false) {
   const id = session.id;
   const running = session.running;
-  const label = id === "1" ? "الأولى" : "الثانية";
+  const label = { 1: "الأولى", 2: "الثانية", 3: "الثالثة" }[id];
   const fileExists = session.appStateExists;
   return `<article class="session-card ${running ? "is-running" : ""} ${large ? "session-card-large" : ""}" data-session-card="${id}">
-    <div class="session-card-top"><div class="session-identity"><div class="session-avatar ${id === "2" ? "second" : ""}">${id === "1" ? "01" : "02"}</div><div><div class="session-name">الجلسة ${label}</div><div class="session-subtitle">MESSENGER ACCOUNT / SLOT 0${id}</div></div></div><span class="status-pill ${running && !session.stopping ? "online" : ""}"><i></i>${session.stopping ? "جارٍ الإيقاف" : running ? "متصلة" : "متوقفة"}</span></div>
+    <div class="session-card-top"><div class="session-identity"><div class="session-avatar ${id !== "1" ? "second" : ""}">${"0" + id}</div><div><div class="session-name">الجلسة ${label}</div><div class="session-subtitle">MESSENGER ACCOUNT / SLOT 0${id}</div></div></div><span class="status-pill ${running && !session.stopping ? "online" : ""}"><i></i>${session.stopping ? "جارٍ الإيقاف" : running ? "متصلة" : "متوقفة"}</span></div>
     <div class="session-divider"></div>
     <div class="session-info-grid"><div class="info-item"><span>معرّف حساب البوت</span><b>${escapeHtml(session.botId || "—")}</b></div><div class="info-item"><span>مدة التشغيل</span><b>${running ? duration(session.uptimeSeconds) : "—"}</b></div><div class="info-item"><span>الرسائل المسجلة</span><b>${number(session.stats.messages)}</b></div><div class="info-item"><span>الأوامر المنفذة</span><b>${number(session.stats.commands)}</b></div></div>
     ${large ? `<div class="session-file"><i class="file-indicator ${fileExists ? "present" : ""}"></i>${fileExists ? "ملف appState محفوظ" : "لم يتم رفع ملف appState"}</div>` : ""}
@@ -85,7 +85,7 @@ function renderStatus(data) {
   state.lastStatus = data;
   state.sessions = data.sessions || [];
   const online = state.sessions.filter(item => item.running).length;
-  $("#onlineCount").innerHTML = `${online} <small>/ 2</small>`;
+  $("#onlineCount").innerHTML = `${online} <small>/ ${state.sessions.length || 3}</small>`;
   $("#messageCount").textContent = number(data.totals.messages);
   $("#commandCount").textContent = number(data.totals.commands);
   $("#memoryValue").innerHTML = `${number(data.system.memoryMb)} <small>MB</small>`;

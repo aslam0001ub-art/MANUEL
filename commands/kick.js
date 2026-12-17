@@ -3,7 +3,7 @@ module.exports = {
     name: "kick",
     version: "1.0.0",
     hasPermssion: 1, // 1 = أدمن مجموعة
-    credits: "Felix",
+    credits: "Manuel",
     description: "طرد عضو من المجموعة",
     commandCategory: "admin",
     usages: "[بالرد على العضو]",

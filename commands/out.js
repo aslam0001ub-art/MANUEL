@@ -51,7 +51,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, automic
   if (!botID) return api.sendMessage("Could not identify the bot account to leave this chat.", threadID);
 
   try {
-    await api.sendMessage(`🚪 ${config?.BOT_NAME || "FELIX"} is leaving this group now.`, threadID);
+    await api.sendMessage(`🚪 ${config?.BOT_NAME || "MANUEL"} is leaving this group now.`, threadID);
   } catch {}
   await new Promise(resolve => setTimeout(resolve, 900));
 
@@ -64,7 +64,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, automic
       throw new Error("The installed FCA library does not provide a leave-chat method");
     }
   } catch (error) {
-    console.log("FELIX LEAVE GROUP ERROR:", error?.message || error);
+    console.log("MANUEL LEAVE GROUP ERROR:", error?.message || error);
     return api.sendMessage(`❌ Could not remove the bot from this group: ${String(error?.message || error).slice(0, 180)}`, threadID);
   }
 };

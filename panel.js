@@ -26,7 +26,7 @@ const PUBLIC_DIR = path.join(ROOT, "public");
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || "0.0.0.0";
 const PASSWORD = String(process.env.PANEL_PASSWORD || "");
-const SESSION_IDS = ["1", "2"];
+const SESSION_IDS = ["1", "2", "3"];
 const PANEL_STARTED_AT = Date.now();
 const PANEL_STATUS_FILE = path.join(DATA_DIR, "felix-panel-status.json");
 let panelStatusTimer = null;
@@ -222,7 +222,7 @@ function getSessionConfig(id) {
     ? session.DEV_IDS
     : (session.DEV_ID ? [session.DEV_ID] : (id === "1" ? baseIds : []));
   return {
-    botName: String(session.BOT_NAME || config.BOT_NAME || "FELIX"),
+    botName: String(session.BOT_NAME || config.BOT_NAME || "MANUEL"),
     developerIds: [...new Set(ids.map(String).filter(value => /^[0-9]{5,25}$/.test(value)))],
     developerNick: String(session.DEV_NICK || (id === "1" ? config.DEV_NICK : "") || ""),
     developerNicknameGuard: (session.DEV_NICK_GUARD_ENABLED ?? (id === "1" ? config.DEV_NICK_GUARD_ENABLED : undefined)) !== false
@@ -245,7 +245,7 @@ function saveSessionConfig(id, body) {
   if (developerIds.length > 10) throw new Error("الحد الأقصى 10 معرّفات للمطورين لكل جلسة.");
 
   Object.assign(current, {
-    BOT_NAME: botName || "FELIX",
+    BOT_NAME: botName || "MANUEL",
     DEV_IDS: developerIds,
     DEV_ID: developerIds[0] || "",
     DEV_NICK: developerNick,
@@ -305,7 +305,7 @@ function startSession(id) {
   }
   validateAppState(fs.readFileSync(appStatePath, "utf8"));
 
-  const child = spawn(process.execPath, [path.join(ROOT, "FELIX", "index.js")], {
+  const child = spawn(process.execPath, [path.join(ROOT, "MANUEL", "index.js")], {
     cwd: ROOT,
     env: {
       ...process.env,
@@ -554,14 +554,21 @@ async function handle(req, res) {
         if (Date.now() - last < 1500) return sendJson(res, 429, { error: "أرسل ببطء: انتظر ثانية ونصف بين الرسائل." });
         lastRemoteSend.set(sessionId, Date.now());
       }
-      if (action === "send" && req.method === "POST") return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:send", threadID, text }));
+      if (action === "send" && req.method === "POST") return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:send", threadID, text, replyTo: String(body.replyTo || "") }));
       if (action === "sendimage" && req.method === "POST") {
         const match = /^data:image\/(jpeg|png|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image || ""));
         if (!match) return sendJson(res, 400, { error: "صورة غير صالحة." });
         const file = path.join(os.tmpdir(), `felix-up-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${match[1] === "jpeg" ? "jpg" : match[1]}`);
         fs.writeFileSync(file, Buffer.from(match[2], "base64"), { mode: 0o600 });
-        try { return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:sendimage", threadID, text, file })); }
+        try { return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:sendimage", threadID, text, file, replyTo: String(body.replyTo || "") })); }
         catch (error) { try { fs.unlinkSync(file); } catch {} throw error; }
+      }
+      if (action === "unsend" && req.method === "POST") { const buf = remoteBuffer(sessionId, threadID); buf.messages = buf.messages.filter(m => m.id !== String(body.messageID || "")); }
+      if (["unsend", "rename", "members", "nickname"].includes(action) && (req.method === "POST" || action === "members")) {
+        const last = lastRemoteSend.get(sessionId) || 0;
+        if (action !== "members" && Date.now() - last < 800) return sendJson(res, 429, { error: "أرسل ببطء." });
+        if (action !== "members") lastRemoteSend.set(sessionId, Date.now());
+        return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:" + action, threadID, text, messageID: String(body.messageID || ""), userID: String(body.userID || "") }));
       }
       if (action === "command" && req.method === "POST") return sendJson(res, 200, await remoteCall(sessionId, { type: "remote:command", threadID, text, isGroup: body.isGroup !== false }));
       if (action === "img" && req.method === "GET") {
@@ -598,7 +605,7 @@ async function handle(req, res) {
     });
   }
 
-  const sessionMatch = pathname.match(/^\/api\/sessions\/([12])(?:\/(start|stop|restart|appstate|config|logs))?$/);
+  const sessionMatch = pathname.match(/^\/api\/sessions\/([123])(?:\/(start|stop|restart|appstate|config|logs))?$/);
   if (sessionMatch) {
     const id = safeId(sessionMatch[1]);
     const action = sessionMatch[2] || "";
@@ -668,7 +675,7 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`[PANEL] FELIX control panel listening on ${HOST}:${PORT}`);
+  console.log(`[PANEL] MANUEL control panel listening on ${HOST}:${PORT}`);
   persistPanelStatus(true);
   panelStatusTimer = setInterval(() => persistPanelStatus(true), 2000);
   panelStatusTimer.unref?.();

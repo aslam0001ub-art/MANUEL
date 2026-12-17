@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Keep FELIX's historical FELIX API names while using
+ * Keep MANUEL's historical MANUEL API names while using
  * @dongdev/fca-unofficial's flat FCA-compatible API.
  * No network calls or login attempts are made by this module.
  */
@@ -80,7 +80,7 @@ function installBulkThreadInfo(api) {
     if (!Array.isArray(threadIDs)) {
       operation = asPromise(api, original, [String(threadIDs), ...args], "getThreadInfo");
     } else {
-      // Older FELIX code expects an ID -> thread-info object map.
+      // Older MANUEL code expects an ID -> thread-info object map.
       // Fetch sequentially to avoid a burst of concurrent group requests.
       operation = (async () => {
         const result = Object.create(null);
@@ -111,7 +111,7 @@ function installFcaCompat(api) {
   const installed = [];
   installBulkThreadInfo(api) && installed.push("getThreadInfo[]");
 
-  // New library names -> the aliases used by FELIX and old commands.
+  // New library names -> the aliases used by MANUEL and old commands.
   for (const alias of ["nickname", "setNickname"]) {
     if (defineAlias(api, alias, "changeNickname")) installed.push(alias);
   }
@@ -119,7 +119,7 @@ function installFcaCompat(api) {
     if (defineAlias(api, alias, "setTitle")) installed.push(alias);
   }
 
-  // Legacy FELIX used setMessageReactionMqtt(reaction, messageID, threadID).
+  // Legacy MANUEL used setMessageReactionMqtt(reaction, messageID, threadID).
   if (typeof api.setMessageReactionMqtt !== "function" && typeof api.setMessageReaction === "function") {
     if (defineAlias(api, "setMessageReactionMqtt", "setMessageReaction", args => args.slice(0, 3))) {
       installed.push("setMessageReactionMqtt");

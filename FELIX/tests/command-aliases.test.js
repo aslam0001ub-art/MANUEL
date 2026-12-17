@@ -21,5 +21,6 @@ test("help output contains the English command names", async () => {
   await help({ sendMessage: value => output.push(String(value)) }, { threadID: "t" }, [], 0, () => ({ prefix: "/" }), null, null, null, null, null, null,
     ["owner", "nm", "nick", "angel", "autoreply", "ping", "chats", "status", "restore"], []);
   const value = output.join("\n");
-  for (const command of ["/owner", "/nm", "/nick", "/angel", "/autoreply", "/ping", "/chats", "/status", "/restore"]) assert.match(value, new RegExp(command.replace("/", "\\/")));
+  for (const command of ["owner", "nm", "nick", "angel", "autoreply", "ping", "chats", "status", "restore"]) assert.ok(value.includes(command), command);
+  assert.ok(value.includes("/المالك"));
 });

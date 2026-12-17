@@ -12,7 +12,7 @@ module.exports = async (api, event, args, startTime, loadData, saveData, automic
   saveData(data);
 
   if (threadID) {
-    await api.sendMessage(`🔒 ${config?.BOT_NAME || "FELIX"} is now developer-only.`, threadID);
+    await api.sendMessage(`🔒 ${config?.BOT_NAME || "MANUEL"} is now developer-only.`, threadID);
   }
   return true;
 };
