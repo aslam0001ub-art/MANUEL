@@ -305,7 +305,7 @@ function startSession(id) {
   }
   validateAppState(fs.readFileSync(appStatePath, "utf8"));
 
-  const child = spawn(process.execPath, [path.join(ROOT, "MANUEL", "index.js")], {
+  const child = spawn(process.execPath, [path.join(ROOT, "index.js")], {
     cwd: ROOT,
     env: {
       ...process.env,
