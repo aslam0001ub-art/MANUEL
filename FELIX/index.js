@@ -659,9 +659,13 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   }
 
   const origSend = api.sendMessage.bind(api);
-  api.sendMessage = function (msg, tid, cb, replyId) {
-    const wrap = (e, info) => {
-      if (!e && info?.messageID) {
+  // ws3-fca: sendMessage(msg, threadID, replyToMessage) - no callback argument.
+  api.sendMessage = function (msg, tid, third, fourth) {
+    const cb = typeof third === "function" ? third : (typeof fourth === "function" ? fourth : null);
+    const raw = typeof third === "function" ? fourth : (third ?? fourth);
+    const replyId = raw == null || raw === "" ? undefined : String(raw);
+    const track = (info) => {
+      if (info?.messageID) {
         botOwnMessageIds.add(String(info.messageID));
         if (botOwnMessageIds.size > 500) botOwnMessageIds.delete(botOwnMessageIds.values().next().value);
         const s = devilSessions.get(String(tid || ""));
@@ -670,10 +674,11 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
           if (s.consecutiveBotMessages >= 3) scheduleDevilEscape(String(tid));
         }
       }
-      if (typeof cb === "function") cb(e, info);
     };
-    const r = typeof cb === "function" ? origSend(msg, tid, wrap, replyId) : origSend(msg, tid, wrap, replyId);
-    if (r && typeof r.then === "function") return r.then(i => { if (i?.messageID) botOwnMessageIds.add(String(i.messageID)); return i; });
+    const r = origSend(msg, tid, replyId);
+    if (r && typeof r.then === "function") {
+      return r.then(i => { track(i); if (cb) cb(null, i); return i; }, e => { if (cb) { cb(e); return undefined; } throw e; });
+    }
     return r;
   };
 
