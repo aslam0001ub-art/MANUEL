@@ -1,6 +1,10 @@
 "use strict";
 const edwinFca = require("@mostakim-fca/v2");
 
+const { createGuards, safeReadJson, safeWriteJson } = require("./guards");
+const { AsyncLocalStorage } = require("async_hooks");
+const silentContext = new AsyncLocalStorage();
+const SILENT_EXEMPT = new Set(["say", "ai", "img", "video", "mu", "mv", "help", "info", "id", "uptime", "ping", "status", "create", "انشاء", "إنشاء", "next", "silent", "صامت", "send", "engine", "محرك"]);
 const fcaLogin = typeof edwinFca === "function" ? edwinFca : (edwinFca.fcaLogin || edwinFca.login || edwinFca);
 const { getThreadInfoSafe, getThreadListSafe, isCoolingDown, installThreadOperationGuard } = require("./thread-info-guard");
 const fs = require("fs");
@@ -198,17 +202,14 @@ function loadInitialAppState() {
 const appState = loadInitialAppState();
 
 function loadData() {
-  try { return JSON.parse(fs.readFileSync(DATA_FILE, "utf8")); }
-  catch {
-    return {
-      prefix: process.env.BOT_PREFIX || "/", freePrefix: false, protected: {}, savedMessages: [], owners: [], admins: [],
-      locked: {}, autoReplyMessages: [], autoReplyEnabled: {}, appstateAutoRenew: true,
-      addLockIds: [], addLockEnabled: {}, addLockGroups: {}
-    };
-  }
+  return safeReadJson(DATA_FILE, () => ({
+    prefix: process.env.BOT_PREFIX || "/", freePrefix: false, protected: {}, savedMessages: [], owners: [], admins: [],
+    locked: {}, autoReplyMessages: [], autoReplyEnabled: {}, appstateAutoRenew: true,
+    addLockIds: [], addLockEnabled: {}, addLockGroups: {}
+  }));
 }
 
-function saveData(d) { fs.writeFileSync(DATA_FILE, JSON.stringify(d, null, 2)); }
+function saveData(d) { safeWriteJson(DATA_FILE, d); }
 
 function saveConfigPatch(patchFn) {
   let latest = {};
@@ -420,6 +421,8 @@ function writeBotStatus(online) {
   } catch {}
 }
 process.on("exit", () => writeBotStatus(false));
+
+const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function trackMsg(tid, mid) {
   if (!tid || !mid) return;
@@ -651,6 +654,13 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       }
     };
     const wrap = (e, info) => { if (!e) track(info); if (cb) cb(e, info); };
+    // وضع صامت: لا رسائل تأكيد في المحادثة التي نُفّذ فيها الأمر (أثناء تنفيذه فقط)
+    const sctx = silentContext.getStore();
+    if (sctx && sctx.active && String(tid) === sctx.threadID) {
+      const fake = { messageID: undefined, threadID: String(tid), silenced: true };
+      if (cb) cb(null, fake);
+      return Promise.resolve(fake);
+    }
     // show "typing..." for 3 seconds before every outgoing message
     triggerTypingCompat(api, tid).catch(() => {});
     return new Promise((resolve, reject) => {
@@ -868,7 +878,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       return null;
     }
     try {
-      await humanDelay(600, 1300);
+      await sleepMs(1);
       const response = await axios.get(`https://www.facebook.com/${encodeURIComponent(username)}`, {
         headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36" },
         timeout: 8000,
@@ -999,7 +1009,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
     const candidate = String(uid);
     try {
       await addLockAddUser(candidate, key);
-      await humanDelay(800, 1500);
+      await sleepMs(1);
       const confirmed = await isMemberConfirmed(key, candidate);
       if (confirmed) {
         removeConfirmedAccount(key, candidate);
@@ -1065,12 +1075,12 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
           if (result.status === "success" || result.status === "success-existing") {
             consumeLeaveEvent(key);
             handledOne = true;
-            await humanDelay(1200, 2200);
+            await sleepMs(1);
             break;
           }
           if (result.status === "failed") {
             rotateFailedAccount(key, candidate);
-            await humanDelay(900, 1600);
+            await sleepMs(1);
             continue;
           }
           consumeLeaveEvent(key);
@@ -1207,7 +1217,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       const t = String(e?.message || e?.error || e || "");
       console.log(`⚠️ فحص الاتصال فشل (${healthFails}): ${t.slice(0, 100)}`);
       if (/checkpoint|logged.?out|login required|not authenticated/i.test(t)) process.exit(3);
-      if (healthFails >= 3) process.exit(1);
+      // لا إعادة تشغيل تلقائية: نكتفي بتسجيل الفشل
     }
   }, 25 * 60000 + Math.round(Math.random() * 5 * 60000));
   healthTimer.unref?.();
@@ -1216,6 +1226,9 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   if (loadData().appstateAutoRenew !== false) {
     startAppStateAutoRenew();
   }
+  setTimeout(() => { try { const n = commands.engine?.restore?.(api); if (n) console.log(`⚙️ استُؤنف المحرك في ${n} قروب`); } catch {} }, 25000).unref?.();
+  // حفظ الكوكيز فور الدخول (دون تفعيل أي ميزة أخرى)
+  setTimeout(() => { renewAppStateCookies().then(r => console.log(r.ok ? `🍪 تم حفظ الكوكيز (${r.count})` : `⚠️ تعذر حفظ الكوكيز: ${r.reason}`)).catch(() => {}); }, 20000).unref?.();
 
   async function discoverBotGroups() {
     if (discRunning || isAccountUnderSafetyProtection(api) || isQuietHours()) return false;
@@ -1320,7 +1333,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   try { if (typeof api.setOptions === "function") api.setOptions({ listenEvents: true, selfListen: true }); } catch {}
 
   let remotePush = () => {};
-  const onEvent = async (err, event) => {
+  const onEventCore = async (err, event) => {
     if (err) {
       const txt = String(err?.message || err || "");
       if (/checkpoint|logged.?out|login required|invalid app.?state|session.{0,20}(expired|invalid)|authentication|not authenticated|too many sessions|multiple sessions|session limit|rate.?limit|temporarily blocked|http\s*429|\b429\b|\b368\b|\b1545012\b/i.test(txt)) {
@@ -1368,7 +1381,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       if (data?.enabled) {
         normalizeGroup(data);
         queueLeaveEvent(evTid);
-        await humanDelay(1800, 3400);
+        await sleepMs(1);
         runAddLockWorker(evTid).catch((error) => {
           console.log("ADDLOCK", `Worker بعد المغادرة ${evTid}: ${addLockErrorText(error)}`);
         });
@@ -1546,7 +1559,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       }
     }
 
-    const builtIn = ["penterest", "مدة", "appstate", "groups", "خاص", "private", "dm", "control", "تحكم", "cockis", "addadminbot", "adminbot", "orders", "addlock", "devil", "طلبات", "python"];
+    const builtIn = ["penterest", "مدة", "appstate", "groups", "خاص", "private", "dm", "control", "تحكم", "cockis", "addadminbot", "adminbot", "orders", "addlock", "devil", "طلبات", "python", "silent", "صامت", "ai", "create", "انشاء", "إنشاء", "next"];
     const rxBuiltIn = new RegExp(`^(?:\\/|!)?(?:طلبات\\s+صداقة|${builtIn.join("|")})(\\s|$)`, "i");
     let cmd = null, args = [];
 
@@ -1946,6 +1959,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
             }
           }
           saveAddLockConfig(cfg);
+          for (const id of targetIds) { if (cfg[id]?.accounts?.length) { queueLeaveEvent(id); runAddLockWorker(id).catch(() => {}); } }
           await sendWithTyping3s(api, `✅ تم تفعيل AddLock في جميع القروبات (${targetIds.length}).`, currentTid, event.messageID, isPrivate).catch(() => {});
           return;
         }
@@ -2036,22 +2050,17 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
         const targetGroups = [...new Set([...allGroups.map((g) => g.id), ...Object.keys(cfg), currentTid].filter(Boolean))];
         for (const gid of targetGroups) {
           if (!cfg[gid]) {
-            cfg[gid] = { enabled: true, accounts: [], links: [], pending: 0, lastEventAt: 0, lastSuccessAt: 0 };
+            cfg[gid] = { enabled: false, accounts: [], links: [], pending: 0, lastEventAt: 0, lastSuccessAt: 0 };
           }
           normalizeGroup(cfg[gid]);
           cfg[gid].accounts = uniqueIDs([...cfg[gid].accounts, ...clean], MAX_ADDLOCK_ACCOUNTS);
           cfg[gid].links = cfg[gid].accounts.slice();
-          cfg[gid].enabled = true;
+          // الحفظ فقط: لا يتفعل AddLock هنا؛ التفعيل بالأمر addlock on
         }
         saveAddLockConfig(cfg);
 
-        if (currentTid) {
-          queueLeaveEvent(currentTid);
-          await runAddLockWorker(currentTid);
-        }
-
         let reply =
-          "✅ تم حفظ وتجهيز AddLock في جميع القروبات\n" +
+          "✅ تم حفظ الحسابات (دون تفعيل AddLock). للتفعيل على الحسابات المحفوظة: addlock on\n" +
           `🌐 عدد القروبات المشمولة: ${targetGroups.length}\n` +
           `👤 الحسابات المحفوظة: ${cfg[currentTid]?.accounts.length || clean.length}/${MAX_ADDLOCK_ACCOUNTS}`;
         if (failed.length) reply += `\n⚠️ تعذر حل ${failed.length} رابط.`;
@@ -2163,8 +2172,6 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
               fs.writeFileSync(fp, buf); tmp.push(fp); atts.push(fs.createReadStream(fp));
             } catch {}
           }
-          await triggerTypingCompat(api, evTid);
-          await new Promise((r) => setTimeout(r, 3000));
           if (atts.length) await sendMessageAsync(api, { body: `🖼️ نتائج Pinterest (${atts.length}) لـ: ${q}`, attachment: atts }, evTid, event.messageID);
           else await sendMessageAsync(api, `🖼️ صور Pinterest لـ (${q}):\n${imgs.join("\n")}`, evTid, event.messageID);
         } finally {
@@ -2183,20 +2190,33 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
     stats.recordCommand(cmd, senderID, evTid);
     if (!canExecuteCommand({ cmd, isDeveloper, isOwner, isAdmin, publicMode: data.publicMode !== false })) { stats.recordUnauthorized(cmd); return; }
 
-    await triggerTypingCompat(api, evTid);
-    await new Promise((r) => setTimeout(r, 3000));
+    { const chk = guards.checkCommand({ cmd, senderID, isDeveloper, args }); if (!chk.ok) return; }
+    guards.sanitizeArgs(args);
+
+    const silentOn = loadData().silentMode === true && !SILENT_EXEMPT.has(cmd);
+    const sctx = { active: silentOn, threadID: String(evTid) };
+    if (silentOn && event.messageID) { try { await api.setMessageReactionMqtt?.("✅", String(event.messageID), evTid); } catch {} }
 
     try {
+      await silentContext.run(sctx, async () => { try {
       if (hasCC) {
         if (typeof cc.code === "string" && cc.code.trim()) {
           const fn = new Function("return (" + cc.code + ")")();
           if (typeof fn === "function") await fn(api, event, args, startTime, loadData, saveData, automicTimers, config, hostingInfo, botSentMessages, BOT_ID);
         } else if (typeof cc.reply === "string") api.sendMessage(cc.reply, evTid);
       } else {
-        await commands[cmd](api, event, args, startTime, loadData, saveData, automicTimers, config, hostingInfo, botSentMessages, BOT_ID, Object.keys(commands), Object.keys(customCommands).filter(n => !commands[n] && customCommands[n]?.enabled === true), commands, { isDeveloper, isOwner, isAdmin });
+        await guards.withTimeout(commands[cmd](api, event, args, startTime, loadData, saveData, automicTimers, config, hostingInfo, botSentMessages, BOT_ID, Object.keys(commands), Object.keys(customCommands).filter(n => !commands[n] && customCommands[n]?.enabled === true), commands, { isDeveloper, isOwner, isAdmin }), 5 * 60000, cmd);
       }
+    } finally { sctx.active = false; } });
     } catch (e) { stats.recordCommandError(cmd); console.log("خطأ:", e?.message || e); }
   };
+  const guards = createGuards({
+    isDeveloper: (id) => { try { return String(id) === String(BOT_ID) || getSessionDeveloperSettings(liveCfg).ids.includes(String(id)); } catch { return false; } },
+    isOwnMessage: (mid) => botOwnMessageIds.has(String(mid)),
+    log: (...a) => console.log(...a)
+  });
+  guards.startMonitors();
+  const onEvent = guards.wrapOnEvent(onEventCore);
   api.listenMqtt(onEvent);
 
   // ===== التحكم عن بعد من اللوحة (IPC) =====

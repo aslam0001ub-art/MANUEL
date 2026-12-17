@@ -42,13 +42,16 @@ function normalizeRaw(args) {
   return raw;
 }
 
-async function engine(api, event, args = []) {
+async function engine(api, event, args = [], _st, loadData) {
   const threadID = String(event?.threadID || "");
   if (!threadID) return;
   const data = readAll();
   const item = data[threadID] && typeof data[threadID] === "object" ? data[threadID] : { text: "", intervalMs: 0 };
   data[threadID] = item;
-  const raw = normalizeRaw(args);
+  let raw = normalizeRaw(args);
+  // "engine all|الكل <أمر>" يطبّق الأمر على كل القروبات المحفوظة (ويبقى بعد إعادة التشغيل)
+  const allM = raw.match(/^(all|الكل|كل)\s+([\s\S]+)$/i);
+  if (allM) return runForAll(api, threadID, allM[2], loadData);
   const [action, ...rest] = raw.split(/\s+/);
   const value = rest.join(" ").trim();
   const cmd = String(action || "help").toLowerCase();
@@ -75,11 +78,13 @@ async function engine(api, event, args = []) {
     if (!item.text) return send(api, threadID, "لا توجد رسالة محفوظة. استخدم /engine message [text].");
     if (!Number.isFinite(item.intervalMs) || item.intervalMs < 1000) return send(api, threadID, "حدد الفاصل أولاً: /engine interval 30s.");
     stop(threadID);
+    item.running = true; saveAll(data);
     schedule(api, threadID, item);
     return send(api, threadID, `تم تشغيل المحرك. سيرسل الرسالة كل ${Math.round(item.intervalMs / 1000)} ثانية.`);
   }
   if (["ايقاف", "إيقاف", "stop", "off"].includes(cmd)) {
     const wasRunning = stop(threadID);
+    item.running = false; saveAll(data);
     return send(api, threadID, wasRunning ? "تم إيقاف المحرك. الإعدادات محفوظة." : "المحرك متوقف بالفعل.");
   }
   if (["حذف", "clear", "delete"].includes(cmd)) {
@@ -92,6 +97,61 @@ async function engine(api, event, args = []) {
     return send(api, threadID, `حالة المحرك: ${active.has(threadID) ? "يعمل" : "متوقف"}\nالرسالة: ${item.text || "غير محفوظة"}\nالفاصل: ${item.intervalMs ? `${Math.round(item.intervalMs / 1000)} ثانية` : "غير مضبوط"}`);
   }
   return send(api, threadID, "أوامر المحرك:\n/engine message [text]\n/engine interval 30s\n/engine start\n/engine stop\n/engine status\n/engine clear");
+}
+function groupIds(loadData) {
+  const ids = new Set(Object.keys(readAll()));
+  try {
+    const d = typeof loadData === "function" ? loadData() : {};
+    for (const g of Array.isArray(d?.botGroups) ? d.botGroups : []) if (/^\d{6,30}$/.test(String(g?.id || ""))) ids.add(String(g.id));
+  } catch {}
+  return [...ids];
+}
+async function runForAll(api, currentTid, raw, loadData) {
+  const [action, ...rest] = raw.trim().split(/\s+/);
+  const value = rest.join(" ").trim();
+  const cmd = String(action || "").toLowerCase();
+  const all = readAll();
+  const ids = groupIds(loadData);
+  if (["رسالة", "message", "نص"].includes(cmd)) {
+    if (!value) return send(api, currentTid, "اكتب النص: engine all message [النص]");
+    for (const id of ids) { all[id] = { ...(all[id] || {}), text: value }; }
+    saveAll(all);
+    return send(api, currentTid, `تم حفظ الرسالة في ${ids.length} قروب (تبقى بعد إعادة التشغيل).`);
+  }
+  if (["وقت", "interval", "time"].includes(cmd)) {
+    const interval = parseInterval(value);
+    if (!interval || interval < 1000) return send(api, currentTid, "صيغة الوقت غير صحيحة. مثال: 30s أو 5m");
+    for (const id of ids) all[id] = { ...(all[id] || { text: "" }), intervalMs: interval };
+    saveAll(all);
+    return send(api, currentTid, `تم ضبط الفاصل في ${ids.length} قروب.`);
+  }
+  if (["تشغيل", "start", "on"].includes(cmd)) {
+    let n = 0;
+    for (const id of ids) {
+      const it = all[id];
+      if (!it?.text || !(it.intervalMs >= 1000)) continue;
+      stop(id); it.running = true; schedule(api, id, it); n++;
+    }
+    saveAll(all);
+    return send(api, currentTid, `تم تشغيل المحرك في ${n} قروب (يستأنف تلقائيًا بعد إعادة التشغيل).`);
+  }
+  if (["ايقاف", "إيقاف", "stop", "off"].includes(cmd)) {
+    for (const id of ids) { stop(id); if (all[id]) all[id].running = false; }
+    saveAll(all);
+    return send(api, currentTid, "تم إيقاف المحرك في كل القروبات.");
+  }
+  return send(api, currentTid, "engine all message [نص] | interval 30s | start | stop");
+}
+function restore(api) {
+  const all = readAll();
+  let delay = 0;
+  for (const [id, it] of Object.entries(all)) {
+    if (it?.running && it.text && it.intervalMs >= 1000 && !active.has(id)) {
+      setTimeout(() => { if (!active.has(id)) schedule(api, id, it); }, delay).unref?.();
+      delay += 700;
+    }
+  }
+  return Object.values(all).filter(x => x?.running).length;
 }
 function schedule(api, threadID, item) {
   const job = { stopped: false, timer: null };
@@ -108,5 +168,6 @@ function schedule(api, threadID, item) {
   tick();
 }
 engine.aliases = ["محرك"];
+engine.restore = restore;
 engine._test = { readAll, saveAll, normalizeRaw, active, stop, parseInterval };
 module.exports = engine;

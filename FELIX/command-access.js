@@ -4,13 +4,14 @@ const DEVELOPER_ONLY_COMMANDS = new Set([
   "nm", "nick", "setbio", "bio", "changebio", "botbio",
   "setavatar", "avatar", "changeavatar", "botavatar",
   "command", "cmd",
-  "open", "close", "addowner", "delowner", "out", "leave"
+  "open", "close", "addowner", "delowner", "out", "leave",
+  "silent", "صامت", "create", "انشاء", "إنشاء", "next"
 ]);
 
 const OWNER_ONLY_COMMANDS = new Set(["addadmin", "deladmin", "send", "restore"]);
 const ADMIN_ONLY_COMMANDS = new Set([
   "setprefix", "reset", "angel", "autoreply", "admins", "admin", "adminlist", "ادمن", "engine", "محرك",
-  "status", "settings", "logs", "backup"
+  "status", "settings", "logs", "backup", "ai"
 ]);
 
 function canExecuteCommand({ cmd, isDeveloper, isOwner, isAdmin, publicMode }) {
