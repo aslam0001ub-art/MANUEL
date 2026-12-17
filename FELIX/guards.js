@@ -13,7 +13,7 @@ const path = require("path");
 
 const DANGEROUS_COMMANDS = new Set([
   "reset", "restore", "out", "leave", "exit", "setprefix", "clear", "command", "cmd",
-  "create", "انشاء", "إنشاء", "next", "silent", "صامت", "addowner", "delowner", "setavatar", "setbio"
+  "e2ee", "تشفير", "create", "انشاء", "إنشاء", "next", "silent", "صامت", "addowner", "delowner", "setavatar", "setbio"
 ]);
 
 function slidingWindow() {

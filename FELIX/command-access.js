@@ -5,7 +5,7 @@ const DEVELOPER_ONLY_COMMANDS = new Set([
   "setavatar", "avatar", "changeavatar", "botavatar",
   "command", "cmd",
   "open", "close", "addowner", "delowner", "out", "leave",
-  "silent", "صامت", "create", "انشاء", "إنشاء", "next"
+  "silent", "صامت", "e2ee", "تشفير", "create", "انشاء", "إنشاء", "next"
 ]);
 
 const OWNER_ONLY_COMMANDS = new Set(["addadmin", "deladmin", "send", "restore"]);
