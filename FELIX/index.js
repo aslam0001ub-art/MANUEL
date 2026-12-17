@@ -1,23 +1,5 @@
 "use strict";
-const edwinFca = (() => {
-  const path = require("path");
-const fs = require("fs");
-  const candidates = [
-    path.join(__dirname, "..", "edwin-fca"),
-    path.join(process.cwd(), "edwin-fca"),
-    path.join(process.env.HOME || ".", "edwin-fca"),
-    "edwin-fca",
-    "@mostakim-fca/v2"
-  ];
-  for (const modPath of candidates) {
-    try {
-      if (modPath === "edwin-fca" || modPath.startsWith("@") || fs.existsSync(modPath)) {
-        return require(modPath);
-      }
-    } catch {}
-  }
-  return require("@mostakim-fca/v2");
-})();
+const edwinFca = require("@mostakim-fca/v2");
 
 const fcaLogin = typeof edwinFca === "function" ? edwinFca : (edwinFca.fcaLogin || edwinFca.login || edwinFca);
 const { getThreadInfoSafe, getThreadListSafe, isCoolingDown, installThreadOperationGuard } = require("./thread-info-guard");
@@ -1207,6 +1189,10 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   }
   setInterval(() => writeBotStatus(reportedOnline), 10000).unref?.();
   console.log("✅ يعمل | ID:", BOT_ID);
+  // @mostakim-fca/v2 names -> names used across the bot
+  if (typeof api.gcname !== "function" && typeof api.setTitle === "function") api.gcname = api.setTitle.bind(api);
+  if (typeof api.nickname !== "function" && typeof api.changeNickname === "function") api.nickname = api.changeNickname.bind(api);
+  api.listPrivateThreads = () => listPrivateThreadsOnly();
   installSendMessageCompat(api, trackMsg);
   const governor = installSendGovernor(api, { stateFile: path.join(DATA_DIR, "send-governor" + SESSION_SUFFIX + ".json"), log: (m) => console.log(m) });
   api.dm = createDM(api, { log: (m) => console.log(m) });
@@ -1526,6 +1512,27 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       }
       if (body === "مح" && event.messageID && typeof api.setMessageReactionMqtt === "function") {
         try { await api.setMessageReactionMqtt("❤️", String(event.messageID), evTid); } catch {}
+        return;
+      }
+    }
+
+    // "مانويل <اسم>" يغيّر اسم القروب ويحميه · "مانويل ايقاف" يوقف الحماية
+    {
+      const mm = body.replace(/\s+/g, " ").trim().match(/^مانويل(?:\s+([\s\S]+))?$/);
+      if (mm && isAdmin && evTid && !isPrivate) {
+        const react = async (emoji) => { if (event.messageID) { try { await api.setMessageReactionMqtt?.(emoji, String(event.messageID), evTid); } catch {} } };
+        const arg = String(mm[1] || "").trim();
+        if (!arg) { await sendWithTyping3s(api, "اكتب: مانويل [اسم القروب] للتغيير والحماية، أو: مانويل ايقاف", evTid, event.messageID).catch(() => {}); return; }
+        const d = loadData();
+        d.savedGroupNames = d.savedGroupNames && typeof d.savedGroupNames === "object" ? d.savedGroupNames : {};
+        if (/^(ايقاف|إيقاف|وقف|stop|off)$/i.test(arg)) {
+          delete d.savedGroupNames[evTid]; saveData(d);
+          await react("🇩🇪");
+        } else {
+          d.savedGroupNames[evTid] = arg; saveData(d);
+          try { await setGroupNameCompat(arg, evTid); } catch {}
+          await react("🪽");
+        }
         return;
       }
     }
