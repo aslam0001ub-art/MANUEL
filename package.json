@@ -10,7 +10,7 @@
     "test": "node --test FELIX/tests/*.test.js"
   },
   "dependencies": {
-    "@dongdev/fca-unofficial": "4.0.3",
+    "@dongdev/fca-unofficial": "npm:ws3-fca@3.5.2",
     "axios": "^1.21.0",
     "yt-search": "^2.13.1"
   },
