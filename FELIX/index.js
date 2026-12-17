@@ -1,10 +1,11 @@
 "use strict";
-const edwinFca = require("@mostakim-fca/v2");
+const edwinFca = require("@vangbanlanhat/fca-unofficial");
 
 const { createGuards, safeReadJson, safeWriteJson } = require("./guards");
 const { AsyncLocalStorage } = require("async_hooks");
+const { createE2EE, e2eeContext } = require("./e2ee");
 const silentContext = new AsyncLocalStorage();
-const SILENT_EXEMPT = new Set(["say", "ai", "img", "video", "mu", "mv", "help", "info", "id", "uptime", "ping", "status", "create", "انشاء", "إنشاء", "next", "silent", "صامت", "send", "engine", "محرك"]);
+const SILENT_EXEMPT = new Set(["e2ee", "تشفير", "say", "ai", "img", "video", "mu", "mv", "help", "info", "id", "uptime", "ping", "status", "create", "انشاء", "إنشاء", "next", "silent", "صامت", "send", "engine", "محرك"]);
 const fcaLogin = typeof edwinFca === "function" ? edwinFca : (edwinFca.fcaLogin || edwinFca.login || edwinFca);
 const { getThreadInfoSafe, getThreadListSafe, isCoolingDown, installThreadOperationGuard } = require("./thread-info-guard");
 const fs = require("fs");
@@ -637,7 +638,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   }
 
   const origSend = api.sendMessage.bind(api);
-  // @mostakim-fca/v2: sendMessage(msg, threadID, callback, replyToMessage).
+  // fca-unofficial: sendMessage(msg, threadID, callback, replyToMessage).
   api.sendMessage = function (msg, tid, third, fourth) {
     const cb = typeof third === "function" ? third : (typeof fourth === "function" ? fourth : null);
     const raw = typeof third === "function" ? fourth : (third ?? fourth);
@@ -660,6 +661,23 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       const fake = { messageID: undefined, threadID: String(tid), silenced: true };
       if (cb) cb(null, fake);
       return Promise.resolve(fake);
+    }
+    // محادثة خاصة مشفرة (E2EE): الرد داخل معالجة حدث مشفر يُرسل مشفرًا
+    const ectx = e2eeContext.getStore();
+    if (ectx && String(tid) === ectx.threadID) {
+      const text = typeof msg === "string" ? msg : (msg && typeof msg.body === "string" ? msg.body : "");
+      if (text) {
+        ectx.typing(true);
+        return new Promise((resolve, reject) => {
+          setTimeout(() => {
+            ectx.send(text, replyId).then((info) => {
+              if (info.messageID) botOwnMessageIds.add(String(info.messageID));
+              if (cb) cb(null, info);
+              resolve(info);
+            }, (e) => { if (cb) cb(e); reject(e); });
+          }, 3000);
+        });
+      }
     }
     // show "typing..." for 3 seconds before every outgoing message
     triggerTypingCompat(api, tid).catch(() => {});
@@ -1199,7 +1217,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   }
   setInterval(() => writeBotStatus(reportedOnline), 10000).unref?.();
   console.log("✅ يعمل | ID:", BOT_ID);
-  // @mostakim-fca/v2 names -> names used across the bot
+  // @vangbanlanhat/fca-unofficial names -> names used across the bot
   if (typeof api.gcname !== "function" && typeof api.setTitle === "function") api.gcname = api.setTitle.bind(api);
   if (typeof api.nickname !== "function" && typeof api.changeNickname === "function") api.nickname = api.changeNickname.bind(api);
   api.listPrivateThreads = () => listPrivateThreadsOnly();
@@ -1559,7 +1577,7 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
       }
     }
 
-    const builtIn = ["penterest", "مدة", "appstate", "groups", "خاص", "private", "dm", "control", "تحكم", "cockis", "addadminbot", "adminbot", "orders", "addlock", "devil", "طلبات", "python", "silent", "صامت", "ai", "create", "انشاء", "إنشاء", "next"];
+    const builtIn = ["penterest", "مدة", "appstate", "groups", "خاص", "private", "dm", "control", "تحكم", "cockis", "addadminbot", "adminbot", "orders", "addlock", "devil", "طلبات", "python", "silent", "صامت", "ai", "create", "انشاء", "إنشاء", "next", "e2ee", "تشفير"];
     const rxBuiltIn = new RegExp(`^(?:\\/|!)?(?:طلبات\\s+صداقة|${builtIn.join("|")})(\\s|$)`, "i");
     let cmd = null, args = [];
 
@@ -2217,6 +2235,19 @@ fcaLogin({ appState }, { listenEvents: true, selfListen: true, updatePresence: f
   });
   guards.startMonitors();
   const onEvent = guards.wrapOnEvent(onEventCore);
+  // الخاص المشفر E2EE (يُعطَّل بـ E2EE_ENABLED=0 أو بالأمر: e2ee ايقاف)
+  const e2eeBridge = createE2EE({
+    api, dataDir: DATA_DIR, suffix: SESSION_SUFFIX, onEvent,
+    log: (...a) => console.log(...a)
+  });
+  api.__e2ee = {
+    status: () => e2eeBridge.status(),
+    start: () => { const d = loadData(); d.e2eeEnabled = true; saveData(d); return e2eeBridge.start(); },
+    stop: () => { const d = loadData(); d.e2eeEnabled = false; saveData(d); return e2eeBridge.stop(); }
+  };
+  if (process.env.E2EE_ENABLED !== "0" && loadData().e2eeEnabled !== false) {
+    setTimeout(() => { e2eeBridge.start().catch(() => {}); }, 15000).unref?.();
+  }
   api.listenMqtt(onEvent);
 
   // ===== التحكم عن بعد من اللوحة (IPC) =====
