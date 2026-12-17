@@ -30,7 +30,7 @@ function installSendMessageCompat(api, onSent = () => {}) {
       };
 
       try {
-        const result = original(message, String(threadID), finish, replyToMessage);
+        const result = original(message, String(threadID), replyToMessage);
         if (result && typeof result.then === "function") {
           result.then(info => finish(null, info), error => finish(error));
         } else if (result !== undefined) {
